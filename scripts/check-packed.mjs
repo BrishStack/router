@@ -4,7 +4,7 @@
 //
 //   npm run build && npm run check:packed
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -33,8 +33,9 @@ function pack(folder) {
 function check(cwd, file, source, entry) {
   writeFileSync(join(cwd, file), source);
   if (file.endsWith('.ts')) {
-    const run = spawnSync(process.execPath, [file], { cwd, encoding: 'utf8' });
-    report(`${entry} runs`, run.status === 0, run.stderr);
+    // It must also end by itself: a timer left behind would keep a server's process alive.
+    const run = spawnSync(process.execPath, [file], { cwd, encoding: 'utf8', timeout: 20_000 });
+    report(`${entry} runs, and ends`, run.status === 0, run.stderr || `it stopped with ${run.signal}`);
   }
   const compilerOptions = {
     ...{ noEmit: true, strict: true, module: 'nodenext', target: 'es2022', types: [] },
@@ -60,6 +61,33 @@ if (router.state.params.id !== '5') throw new Error('wrong param');`,
     '/core',
   );
 
+  // The server of the guide as it stands there, with what it leaves to the reader.
+  const [, guide] = /```ts\n([\s\S]*?)```/.exec(readFileSync(join(root, 'docs/server.md'), 'utf8'));
+  writeFileSync(
+    join(alone, 'guide.mjs'),
+    `import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { createServer, request } from 'node:http';
+${guide}
+const Order = 'order';
+const getOrder = ({ params }) => (params.id === 'dated' ? { at: new Date() } : { id: params.id });
+const draw = (matches) => matches.map(({ view, data }) => view + data.id).join();
+const escapeHtml = (text) => text;
+console.error = () => {};
+const server = createServer(answer).listen(0, 'localhost');
+await once(server, 'listening');
+const codes = [];
+for (const path of ['/orders/5', '*', 'http://host/path', '/orders/dated', '/nope', '/orders/5']) {
+  const [response] = await once(request({ port: server.address().port, path, agent: false }).end(), 'response');
+  response.resume();
+  codes.push(response.statusCode);
+}
+assert.deepEqual(codes, [200, 400, 400, 500, 404, 200]);
+server.close();`,
+  );
+  const served = spawnSync(process.execPath, ['guide.mjs'], { cwd: alone, encoding: 'utf8', timeout: 20_000 });
+  report('the server of the guide answers all, and ends', served.status === 0, served.stderr);
+
   const app = project('app', [router, ...['signals', 'core', 'web'].map((name) => pack(join(js, name)))]);
   check(
     app,
@@ -68,6 +96,30 @@ if (router.state.params.id !== '5') throw new Error('wrong param');`,
 for (const part of [Link, Outlet, RouterView, useRouter]) if (typeof part !== 'function') throw new Error('missing');
 if (!createRouter({ routes: [route('/')], history: memory() }).state.found) throw new Error('not found');`,
     'the root entry',
+  );
+  // The compiled package on a server, with no bundler that could compile its JSX again.
+  check(
+    app,
+    'server.ts',
+    `import { createRouter, Link, memory, Outlet, pageData, RouterView, route } from '@brishstack/router';
+import { createComponent } from '@brishstack/web';
+import { renderToString } from '@brishstack/web/server';
+const Shell = () => [createComponent(Link, { to: '/', class: 'home', children: 'A & B' }), createComponent(Outlet, {})];
+const never = () => new Promise(() => {});
+const routes = [
+  route('/', { view: Shell, children: [route('/', { view: 'Home', load: () => '</script>' }), route('/slow', { load: never })] }),
+];
+const router = createRouter({ routes, history: memory('/') });
+if ((await router.ready()).code !== 200) throw new Error('wrong code');
+if (pageData(router).includes('<')) throw new Error('not safe in a script');
+const html = renderToString(() => createComponent(RouterView, { router }));
+const plain = html.replace(/ data-h[kt](="\\d+")?|<!--.*?-->/g, '');
+if (plain !== '<a href="/" aria-current="page" data-active="" class="home">A &amp; B</a>Home') throw new Error(html);
+// The people who asked are gone.
+const slow = createRouter({ routes, history: memory('/slow') });
+void slow.ready();
+slow.stop();`,
+    'the root entry on a server',
   );
   // An app that tells the package its routes, under the name it really has.
   check(

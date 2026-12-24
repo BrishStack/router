@@ -15,10 +15,8 @@ export interface Pattern {
   chain: Link[];
 }
 /** `id` tells two routes with the same whole path apart. */
-type Link = { route: AnyRoute; path: string; id: number };
-const RANK = { text: 0, param: 2, rest: 3 };
-/** Between fixed text and a param: `/files` is a better match than `/files/*path`. */
-const END = 1;
+type Link = { route: AnyRoute; path: string; parts: Part[]; id: number };
+const RANK = { text: 0, param: 1, rest: 2 };
 
 export const optionsOf = (route: AnyRoute) => route.options as Options;
 
@@ -45,17 +43,8 @@ export function parsePath(path: string): Part[] {
 const ways = (parts: Part[]): Part[][] =>
   parts.reduce<Part[][]>((all, part) => [...all.map((way) => [...way, part]), ...(part.optional ? all : [])], [[]]);
 
-const rank = (pattern: Pattern, i: number) => {
-  const part = pattern.parts[i];
-  return part ? RANK[part.kind] : END;
-};
-function compare(a: Pattern, b: Pattern): number {
-  for (let i = 0; i < Math.max(a.parts.length, b.parts.length); i++) {
-    const order = rank(a, i) - rank(b, i);
-    if (order) return order;
-  }
-  return 0;
-}
+/** One digit for each part: the best match sorts first, and `/files` before `/files/*path`. */
+const rank = ({ parts }: Pattern) => parts.map(({ kind }) => RANK[kind]).join('');
 /** Equal for two patterns that match the same addresses. */
 const shape = ({ parts }: Pattern) =>
   parts.map(({ kind, text }) => (kind === 'text' ? `/${text}` : `/${kind}:`)).join('');
@@ -75,10 +64,10 @@ export function compile(routes: readonly AnyRoute[]): Compiled {
     parsePath(route.path);
     const whole = route.path === '/' ? before : before + route.path;
     const path = whole || '/';
-    const chain = [...parents, { route, path, id: id++ }];
+    const parts = parsePath(path);
+    const chain = [...parents, { route, path, parts, id: id++ }];
     const children = optionsOf(route).children ?? [];
     if (route.path !== '/' || !children.length) {
-      const parts = parsePath(path);
       paths.set(path, parts);
       for (const way of ways(parts)) {
         const pattern = { parts: way, chain };
@@ -93,29 +82,21 @@ export function compile(routes: readonly AnyRoute[]): Compiled {
     for (const child of children) visit(child, whole, chain);
   };
   for (const route of routes) visit(route, '', []);
-  return { patterns: [...byShape.values()].sort(compare), paths };
-}
-
-function decode(text: string): string | undefined {
-  try {
-    return decodeURIComponent(text);
-  } catch {
-    return undefined;
-  }
+  return { patterns: [...byShape.values()].sort((a, b) => rank(a).localeCompare(rank(b))), paths };
 }
 
 /** The best pattern for a path from an address. */
 // shortcut: looks at the patterns one by one, enough for some thousands; then make it a tree.
 export function match(patterns: Pattern[], pathname: string): { chain: Pattern['chain']; params: Params } | undefined {
-  const texts: string[] = [];
+  let texts: string[];
   // One `/` at the end makes no difference.
   const inside = pathname.slice(1).replace(/\/$/, '');
-  for (const raw of inside ? inside.split('/') : []) {
-    const text = decode(raw);
-    if (!text) return undefined;
-    texts.push(text);
+  try {
+    texts = inside ? inside.split('/').map((text) => decodeURIComponent(text)) : [];
+  } catch {
+    return undefined;
   }
-  if (!inside && pathname.length > 1) return undefined;
+  if (texts.includes('') || (!inside && pathname.length > 1)) return undefined;
   for (const { parts, chain } of patterns) {
     const rest = parts.at(-1)?.kind === 'rest' ? parts.length - 1 : -1;
     if (rest < 0 ? texts.length !== parts.length : texts.length < rest) continue;

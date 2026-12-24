@@ -20,6 +20,12 @@ export interface History {
 
 const KEY = 'bs-router';
 
+/** Listens on the window. Returns a stop function. */
+export function on(name: string, run: (event: Event) => void): () => void {
+  window.addEventListener(name, run);
+  return () => window.removeEventListener(name, run);
+}
+
 function inBrowser(get: () => string, href: (address: string) => string): History {
   let last = 0;
   let lastAddress: string | undefined;
@@ -46,23 +52,19 @@ function inBrowser(get: () => string, href: (address: string) => string): Histor
       lastAddress = get();
     },
     move: (steps) => window.history.go(steps),
-    listen(changed) {
-      const popped = () => changed(typeof known() !== 'number');
-      window.addEventListener('popstate', popped);
-      return () => window.removeEventListener('popstate', popped);
-    },
-    guard(when) {
-      const ask = (event: Event) => when() && event.preventDefault();
-      window.addEventListener('beforeunload', ask);
-      return () => window.removeEventListener('beforeunload', ask);
-    },
+    listen: (changed) => on('popstate', () => changed(typeof known() !== 'number')),
+    guard: (when) => on('beforeunload', (event) => when() && event.preventDefault()),
   };
 }
+
+/** The address in a URL or in `window.location`, without its site. */
+export const addressOf = ({ pathname, search, hash }: Pick<URL, 'pathname' | 'search' | 'hash'>): string =>
+  pathname + search + hash;
 
 /** Normal addresses: `/orders/42`. The server must answer each with the same page. */
 export const browser = (): History =>
   inBrowser(
-    () => location.pathname + location.search + location.hash,
+    () => addressOf(location),
     (address) => address,
   );
 

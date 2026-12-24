@@ -35,6 +35,13 @@
     },
     "./package.json": "./package.json"
   },
+  "imports": {
+    "#anchor": {
+      "workerd": "./dist/anchor.server.js",
+      "browser": "./dist/anchor.js",
+      "default": "./dist/anchor.server.js"
+    }
+  },
   "files": [
     "dist",
     "src",
@@ -53,7 +60,8 @@
     "check:packed": "node scripts/check-packed.mjs",
     "changeset": "changeset",
     "version-packages": "changeset version && node scripts/sync-version.mjs && npm install --package-lock-only",
-    "sample": "vite --config examples/shop/vite.config.ts",
+    "sample": "node examples/shop/server.mjs",
+    "check:sample": "node scripts/check-sample.mjs",
     "check:types-speed": "node scripts/types-speed.mjs"
   },
   "peerDependencies": {

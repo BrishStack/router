@@ -3,7 +3,7 @@
   "compilerOptions": {
     "rootDir": "../..",
     "types": ["vite/client"],
-    "paths": { "@brishstack/router": ["../../src/index.ts"] }
+    "paths": { "#anchor": ["../../src/anchor.tsx"], "@brishstack/router": ["../../src/index.ts"] }
   },
   "include": ["**/*.ts", "**/*.tsx"],
   "exclude": ["vite.config.ts"]

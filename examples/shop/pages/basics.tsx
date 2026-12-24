@@ -69,7 +69,8 @@ export function Failed(props: ErrorProps) {
   return (
     <>
       <h1>That did not work</h1>
-      <p>{props.error instanceof Error ? props.error.message : 'Something went wrong.'}</p>
+      {/* Not the text of the error: this is drawn on the server too, and it can hold secrets. */}
+      <p>The shop did not answer. Please try again.</p>
       <button type="button" onClick={props.retry}>
         Try again
       </button>
@@ -78,7 +79,7 @@ export function Failed(props: ErrorProps) {
 }
 
 export function Missing() {
-  return (
+  const text = (
     <>
       <h1>We do not have that</h1>
       <p>
@@ -86,6 +87,8 @@ export function Missing() {
       </p>
     </>
   );
+  // For what is no address at all, the frame with its `<main>` is not there either.
+  return useRouter().state.matches.length > 1 ? text : <main>{text}</main>;
 }
 
 export function SignIn(props: ViewProps<'/sign-in', unknown, { next: string }>) {
@@ -107,6 +110,8 @@ export function SignIn(props: ViewProps<'/sign-in', unknown, { next: string }>) 
         <p>You are signed in as {person()}.</p>
       </Show>
       <form onSubmit={signIn}>
+        {/* Sent before the script came, the form keeps where to go next. */}
+        <input type="hidden" name="next" value={props.search.next} />
         <label for="name">Your name</label>
         <input id="name" name="name" autocomplete="name" required />
         <button type="submit">Sign in</button>

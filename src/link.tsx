@@ -1,3 +1,4 @@
+import { Anchor } from '#anchor';
 import { memo, splitProps } from '@brishstack/js';
 import type { JSX } from '@brishstack/js/jsx-runtime';
 // From `web`, whose types say which elements JSX knows: `LinkProps` needs them in every app.
@@ -20,7 +21,7 @@ export type LinkProps<Path extends keyof AppTable & string = keyof AppTable & st
   to: Path;
 } & NonNullable<To<Path, AppTable[Path], Own>[0]>;
 
-type Anchor = Omit<JSX.IntrinsicElements['a'], keyof Own> &
+type AnyProps = Omit<JSX.IntrinsicElements['a'], keyof Own> &
   Own & { to: string; params?: object; search?: object; hash?: string };
 
 /** Paths that are written differently and lead to the same page are equal. */
@@ -44,7 +45,7 @@ const plain = (path: string) =>
 export function Link<const Path extends keyof AppTable & string>(props: LinkProps<Path>): Renderable {
   const router = useAnyRouter();
   const [own, on, rest] = splitProps(
-    props as unknown as Anchor,
+    props as unknown as AnyProps,
     ['to', 'params', 'search', 'hash', 'replace', 'preload'],
     ['onClick', 'onPointerEnter', 'onFocus'],
   );
@@ -70,7 +71,7 @@ export function Link<const Path extends keyof AppTable & string>(props: LinkProp
   const prepare = () => void (own.preload && router.preload(own.to, place()));
 
   return (
-    <a
+    <Anchor
       href={href()}
       aria-current={active() === 'here' ? 'page' : undefined}
       data-active={active() ? '' : undefined}

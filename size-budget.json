@@ -6,5 +6,6 @@
     "from": "core/index.js",
     "names": "createRouter, route, afterMove, hash, memory, redirect, notFound",
     "budget": 6600
-  }
+  },
+  { "from": "core/index.js", "names": "pageData", "budget": 850 }
 ]

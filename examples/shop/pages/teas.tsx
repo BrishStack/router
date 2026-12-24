@@ -1,8 +1,6 @@
 import { For, Show } from '@brishstack/js';
 import { Link, useRouter, type ViewProps } from '@brishstack/router';
-import { type findTeas, price, type Tea as OneTea } from '../shop.js';
-
-type Found = Awaited<ReturnType<typeof findTeas>>;
+import { type Found, price, type Tea as OneTea } from '../shop.js';
 
 export function Teas(props: ViewProps<'/teas', Found, { kind: string; page: number }>) {
   const router = useRouter();
@@ -15,12 +13,18 @@ export function Teas(props: ViewProps<'/teas', Found, { kind: string; page: numb
         <select
           id="kind"
           value={props.search.kind}
+          // It shows the address. After Back a browser would fill in what was chosen last.
+          autocomplete="off"
           onChange={(event) => router.go('/teas', { search: { kind: event.currentTarget.value || undefined } })}
         >
-          <option value="">All</option>
-          <option value="green">Green</option>
-          <option value="black">Black</option>
-          <option value="herbal">Herbal</option>
+          {/* `selected` is for the page from the server, which cannot write the value of a select. */}
+          <For each={['', 'Green', 'Black', 'Herbal']}>
+            {(name) => (
+              <option value={name.toLowerCase()} selected={name.toLowerCase() === props.search.kind}>
+                {name || 'All'}
+              </option>
+            )}
+          </For>
         </select>
         <span role="status">{props.data.count} teas</span>
       </div>

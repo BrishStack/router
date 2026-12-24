@@ -105,6 +105,14 @@ describe('load', () => {
     await router.ready();
     expect([shop.mock.calls.length, order.mock.calls.length]).toEqual([3, 5]);
   });
+  it('text in the path of a parent is not one of its params, also with the same name', async () => {
+    const load = vi.fn(({ params }) => params);
+    const router = open([route('/id', { load, children: [route('/:id', {})] })], '/id/1');
+    await router.ready();
+    router.visit('/id/2');
+    await router.ready();
+    expect([load.mock.calls.length, router.state.matches[0]?.data]).toEqual([1, {}]);
+  });
   it('a newer move cancels the older one, and its late answer is never shown', async () => {
     const [a, b] = [later(), later()];
     let signal: AbortSignal | undefined;
@@ -133,6 +141,23 @@ describe('load', () => {
     expect(seen).toEqual(['loading home', 'loading home', 'idle b']);
     router.back();
     expect(views(router.state)).toBe('home');
+  });
+  it('a load that uses signal.onabort for itself changes nothing about that', async () => {
+    const cancel = vi.fn();
+    const load = ({ signal }: { signal: AbortSignal }) => {
+      signal.onabort = cancel;
+      return new Promise(() => {});
+    };
+    const router = open([
+      route('/', { view: 'home' }),
+      route('/a', { load, pending: 'wait' }),
+      route('/b', { view: 'b' }),
+    ]);
+    router.go('/a');
+    await settle();
+    router.go('/b');
+    await vi.advanceTimersByTimeAsync(5000);
+    expect([cancel.mock.calls.length, views(router.state), router.state.location.pathname]).toEqual([1, 'b', '/b']);
   });
   it('a move to a page with nothing to load also cancels', async () => {
     const a = later();
@@ -368,6 +393,7 @@ describe('errors', () => {
   it('are not swallowed when there is no view for them', async () => {
     const report = vi.fn();
     vi.stubGlobal('reportError', report);
+    vi.stubGlobal('document', {});
     const load = () => Promise.reject(boom);
     await open([route('/', { load })]).ready();
     expect(report).toHaveBeenCalledExactlyOnceWith(boom);
@@ -1314,6 +1340,7 @@ it('a guard that moves on from a listener does so once', async () => {
   for (const load of [undefined, async () => 1]) {
     const report = vi.fn();
     vi.stubGlobal('reportError', report);
+    vi.stubGlobal('document', {});
     let user = true;
     const router = open(
       [
@@ -1412,6 +1439,7 @@ it('a page with nothing to load, left as soon as it is asked for, does not show 
 it('a load that was cancelled is not reported as an error', async () => {
   const report = vi.fn();
   vi.stubGlobal('reportError', report);
+  vi.stubGlobal('document', {});
   const answer = later();
   const router = open([route('/', { view: 'home' }), route('/a', { load: () => answer.promise })]);
   router.go('/a');

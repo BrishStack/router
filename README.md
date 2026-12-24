@@ -4,7 +4,7 @@ A typed router with a core that works in any framework, or none.
 
 ## Status
 
-Under construction, and **not released**. Ready: the core, with matching, typed paths, query values, history and loading, and the BrishStack components. Next: rendering on a server.
+Under construction, and **not released**. Ready: the core, with matching, typed paths, query values, history and loading, the BrishStack components, and rendering on a server. Next: a plain JavaScript app and a React app as proof, and a full review.
 
 ## Which import
 
@@ -51,10 +51,11 @@ render(() => <RouterView router={router} />, document.body);
 - [Loading data](docs/loading.md)
 - [Pages and links in BrishStack](docs/pages.md)
 - [After a move: focus, title, scroll](docs/after-a-move.md)
+- [On a server](docs/server.md)
 
 ## A sample shop
 
-`examples/shop` is a small app with a list, a slow page, a page that fails, a sign-in and a form that asks before you leave. With [`BrishStack/js`](https://github.com/BrishStack/js) checked out and built beside this repository:
+`examples/shop` is a small app with a list, a slow page, a page that fails, a sign-in and a form that asks before you leave. A small Node server without a framework draws its first page. With [`BrishStack/js`](https://github.com/BrishStack/js) checked out and built beside this repository:
 
 ```sh
 npm ci

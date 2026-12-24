@@ -213,6 +213,7 @@ describe('moving', () => {
   it('a listener that throws does not keep the others waiting, and is reported', async () => {
     const report = vi.fn();
     vi.stubGlobal('reportError', report);
+    vi.stubGlobal('document', {});
     const router = open(routes);
     const heard = vi.fn();
     router.subscribe(() => {

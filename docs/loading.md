@@ -30,7 +30,7 @@ What `load` gives is `data` in the match, next to `view`. The old page stays unt
 
 Someone who moves on before that cancels it: `signal` ends, and a late answer is never shown.
 
-`before` keeps people off a page, but it runs in their browser. The server must check too.
+`before` keeps people off a page, but it runs in their browser. [The server must check too](server.md#who-may-see-it).
 
 ## What they get
 

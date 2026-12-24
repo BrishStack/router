@@ -4,6 +4,7 @@ import {
   Link,
   memory,
   notFound,
+  pageData,
   type ParamsOf,
   type Router,
   RouterView,
@@ -69,6 +70,15 @@ route('orders');
 /** An adapter takes any router. */
 const draw = (any: Pick<Router<unknown>, 'state' | 'subscribe'>) => any.subscribe((state) => state.matches);
 draw(router);
+
+// On a server, and in the browser that goes on from there.
+yes<Same<typeof router.state.code, 200 | 404 | 500>>();
+yes<Same<typeof router.state.redirected, string | undefined>>();
+yes<Same<ReturnType<typeof pageData>, string>>();
+createRouter({ routes: [route('/')], data: pageData(router) });
+createRouter({ routes: [route('/')], data: document.querySelector('script')?.textContent });
+// @ts-expect-error the router, not its state
+pageData(router.state);
 
 // What `load` and `before` get, and what `title` is given.
 route('/shops/:shop/*rest', {

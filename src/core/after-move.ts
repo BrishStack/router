@@ -68,7 +68,8 @@ export function afterMove(
   const places = remembered();
   const here = (): Place => [window.scrollX, window.scrollY];
   const scrollTo = ([left, top]: Place) => window.scrollTo({ left, top, behavior: 'instant' });
-  let place = here();
+  // Not asked here: `hydrate` has just emptied the page, and measuring it now would scroll it to its top.
+  let place: Place = [0, 0];
   let entry = entryOf(router.state);
 
   /** What the last news was, what was drawn last, and the last page that was there in full. */
@@ -140,7 +141,8 @@ export function afterMove(
         const other = now?.status !== before?.status || now?.route !== before?.route;
         if (arriving || other || from?.isConnected === false) arrive(state);
         if (scroll) scrollFor(state, old);
-      } else if (scroll) {
+      } else if (scroll && !window.scrollY) {
+        // A page from a server may have been scrolled already, by the browser or by someone who reads it.
         const known = places.get(entryOf(state));
         if (known) scrollTo(known);
         else if (location.hash) sectionOf(location.hash)?.scrollIntoView();

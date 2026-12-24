@@ -18,6 +18,9 @@ for (const { from, names, budget } of budgets) {
     minify: true,
     format: 'esm',
     platform: 'neutral',
+    conditions: ['browser'],
+    // Not the `paths` of this repository, which lead to the sources.
+    tsconfigRaw: '{}',
     external: ['@brishstack/*'],
     write: false,
     outfile: 'out.js',

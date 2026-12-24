@@ -1,5 +1,6 @@
 import { playwright } from '@vitest/browser-playwright';
 import { fileURLToPath } from 'node:url';
+import type { TestProject } from 'vitest/node';
 import { defineConfig } from 'vitest/config';
 import brishstack from '../js/packages/compiler/src/vite.ts';
 
@@ -18,7 +19,11 @@ const alias = Object.entries({
   '@brishstack/js/jsx-dev-runtime': 'core/src/jsx-dev-runtime.ts',
   '@brishstack/web': 'web/src/index.ts',
   '@brishstack/web/html': 'web/src/html/index.ts',
+  '@brishstack/web/server': 'web/src/server/index.ts',
+  '@brishstack/web/hydrate': 'web/src/hydrate.ts',
 }).map(([name, path]) => ({ find: new RegExp(`^${name}$`), replacement: source(path) }));
+// From this repository's sources too. In `dist` the `imports` of package.json tell.
+alias.push({ find: /^#anchor$/, replacement: fileURLToPath(new URL('src/anchor.tsx', import.meta.url)) });
 
 // Three projects:
 //   node     logic with no DOM (test/**/*.test.ts);
@@ -69,6 +74,13 @@ export default defineConfig({
             enabled: true,
             headless: true,
             provider: playwright(),
+            // Draws a page in Node, for the tests that take it over.
+            commands: {
+              async serverPage({ project }: { project: TestProject }, address: string) {
+                const app = await project.vite.ssrLoadModule('/test/browser/hydrate-app.tsx');
+                return app.draw(address);
+              },
+            },
             instances: [{ browser: 'chromium' }, { browser: 'firefox' }, { browser: 'webkit' }],
           },
         },

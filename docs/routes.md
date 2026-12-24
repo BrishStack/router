@@ -61,3 +61,4 @@ Write `search`, then `load`, then `title`: TypeScript reads them in that order.
 | `pending`, `error` | these views for routes that have none | nothing |
 | `pendingAfter` | how long the old page stays before `pending` shows, in milliseconds | 500 |
 | `history` | where addresses are kept, [see here](moving.md#kinds-of-address) | `browser()` |
+| `data` | what a server has loaded for the first page, [see here](server.md#the-data) | nothing |

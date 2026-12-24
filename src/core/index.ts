@@ -1,6 +1,7 @@
 export { type AfterMoveOptions, afterMove } from './after-move.js';
 export { browser, type History, hash, memory } from './history.js';
 export { type NotFound, notFound, type Redirect, redirect } from './outcome.js';
+export { pageData } from './page-data.js';
 export type { Params } from './path.js';
 export { route } from './route.js';
 export {

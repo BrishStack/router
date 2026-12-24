@@ -20,7 +20,7 @@ router.visit(next ?? '/');
 | `ready()` | a promise of the state, once nothing is loading |
 | `block(when, ask)` | keeps people on a page, [see below](#unsaved-work) |
 | `listen(element)` | has ordinary links open their pages, [see below](#ordinary-links) |
-| `state` | what is open: `status`, `location`, `matches`, `params`, `search`, `title` and `found`; `position`, its place in the history, and `fresh`, which is false after Back, Forward and a reload |
+| `state` | what is open: `status`, `location`, `matches`, `params`, `search`, `title` and `found`; `position`, its place in the history, and `fresh`, which is false after Back, Forward and a reload; `code` and `redirected`, [for a server](server.md#what-to-answer) |
 | `subscribe(fn)` | runs `fn` with the new state after each change; it returns a stop function |
 
 - Params are encoded for you. An empty one, `.` and `..` are refused: a browser would open another page.
@@ -64,7 +64,7 @@ When the tab closes or the page reloads, the browser asks with its own words. No
 | --- | --- | --- |
 | `browser()` | `/orders/42` | most apps; the server must send the same page for each address |
 | `hash()` | `/index.html#/orders/42` | a server that only has files |
-| `memory('/orders')` | none that shows | tests, and rendering on a server |
+| `memory('/orders')` | none that shows | tests, and [rendering on a server](server.md) |
 
 ```ts
 import { createRouter, hash } from '@brishstack/router/core';

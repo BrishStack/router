@@ -24,11 +24,11 @@ On arriving at another page:
 
 - A change of only query values does not scroll, and the focus stays where it is. Only when what had the focus is drawn anew and so is gone, the page gets the focus and is announced, as after a move. The title follows.
 - A link to a `#section` of the same page scrolls there and takes the focus along, as in any page.
-- The first page is left alone. It only gets its title, goes to its `#section`, and after a reload to where it was.
+- The first page is left alone. It only gets its title, goes to its `#section`, and after a reload to where it was. When it has been scrolled already, which can happen with a page [from a server](server.md), it stays there.
 - While a `pending` view shows, nothing is said. The page is announced when it is there.
 - The same happens without a move when an error or `notFound` view takes the place of the page or makes way for it, and when what had the focus is gone after `reload()`. So "Try again" that works takes the focus to the page. One case is silent: in Safari a mouse click does not focus a button, so after an error while drawing, which the router does not know of, nothing is said.
 
-So give every page one `<h1>`, and every route a `title`. The heading can get the focus, but it is not a control: `h1:focus { outline: none }` is fine.
+So give every page one `<h1>`, and every route a `title`, or at least the outermost one: with a page from a server, "the title at the start" is that of the first page. The heading can get the focus, but it is not a control: `h1:focus { outline: none }` is fine.
 
 ## Changing it
 
