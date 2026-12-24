@@ -1,5 +1,15 @@
 // Checked by `npm run typecheck`, never run.
-import { createRouter, memory, notFound, type ParamsOf, type Router, redirect, route } from '../src/index.js';
+import {
+  createRouter,
+  Link,
+  memory,
+  notFound,
+  type ParamsOf,
+  type Router,
+  RouterView,
+  redirect,
+  route,
+} from '../src/index.js';
 
 type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 const yes = <T extends true>(): T | undefined => undefined;
@@ -87,3 +97,33 @@ redirect('/shops/:shop');
 // @ts-expect-error the param is missing
 router.preload('/orders/:id');
 void router.preload('/orders/:id', { params: { id: 1 } });
+
+// Without `interface Register` a `Link` takes any path, and still asks for the params in it.
+// With it: test/registered.tsx.
+Link({ to: '/anything', search: { page: 1 }, hash: 'top', target: '_blank' });
+Link({ to: '/orders/:id', params: { id: 1 } });
+Link({ to: '/orders' as string });
+// @ts-expect-error the param is missing
+Link({ to: '/orders/:id' });
+RouterView({ router });
+RouterView({ router, afterMove: { focus: false } });
+RouterView({ router, afterMove: false });
+
+// One of two paths: what either needs has to be there.
+const either = Math.random() > 0.5 ? '/orders/:id' : '/';
+router.go(either, { params: { id: 1 } });
+Link({ to: either, params: { id: 1 } });
+router.go(Math.random() > 0.5 ? '/orders' : '/');
+router.go(Math.random() > 0.5 ? '/:lang?/about' : '/', { params: { lang: 'bn' } });
+// @ts-expect-error the param is missing
+router.go(either);
+// @ts-expect-error the param is missing
+router.go(either, { params: {} });
+// @ts-expect-error the param is missing
+router.href(either);
+// @ts-expect-error the param is missing
+router.preload(either);
+// @ts-expect-error the param is missing
+redirect(either);
+// @ts-expect-error the param is missing
+Link({ to: either });

@@ -37,6 +37,8 @@ route('/orders', { search: (q) => ({ page: Number(q.get('page') ?? 1) }) });
 
 The text comes from the address bar, so anyone can change it: check it there. When `search` throws, the route shows its `error` view.
 
+The values must be plain JSON: texts, numbers, true, false, `null`, lists and objects of these, and dates. The router compares them to see what changed. A `Set`, `Map` or `BigInt` is an error.
+
 ## Options of a route
 
 | Option | Does |
@@ -55,7 +57,7 @@ Write `search`, then `load`, then `title`: TypeScript reads them in that order.
 | --- | --- | --- |
 | `routes` | the routes | |
 | `base` | where the app is on its site, such as `/app` | the top |
-| `notFound` | `{ view }` for an address that no route has, and after `throw notFound()` | nothing |
+| `notFound` | `{ view, title }` for an address that no route has, and after `throw notFound()` | nothing |
 | `pending`, `error` | these views for routes that have none | nothing |
 | `pendingAfter` | how long the old page stays before `pending` shows, in milliseconds | 500 |
 | `history` | where addresses are kept, [see here](moving.md#kinds-of-address) | `browser()` |

@@ -55,8 +55,9 @@ A route keeps its data while its own path, params and query values stay the same
 | `error` | the `error` view | `error`, what was thrown |
 
 - `pending` shows after half a second, or at once on the first page. Change that with `pendingAfter`.
-- Both take the place of the route that waits or failed. Its parents stay, so a menu keeps working. The routes inside it do not show.
-- A route without one of its own uses that of its parent, and then that of the router. An error that no view shows is reported in the console.
+- Both take the place of the route that waits or failed. The routes inside it do not show. Parents that were on the page already, or are ready, stay as they are, so a menu keeps working. While a parent itself waits, its own `pending` view shows.
+- A route without one of its own uses that of the nearest parent, and then that of the router. An `error` view may also come from the `lazy` file of the route or a parent; what is written in the route goes first. An error that no view shows is reported in the console.
+- `match.errorView` is what to show when drawing the `view` itself fails. `RouterView` does that for you.
 - `throw notFound()` shows the router's `notFound` view in that place, and makes `state.found` false.
 
 ## Code that loads later
@@ -79,4 +80,4 @@ The file can bring `view`, `load`, `title` and `error`. It loads once, and again
 link.addEventListener('pointerenter', () => router.preload('/orders/:id', { params: { id: 42 } }));
 ```
 
-It runs `before` and `load` and keeps the result for 30 seconds, for one visit. It changes nothing on the page. When it fails, opening the page tries again.
+In BrishStack: `<Link preload>`. It runs `before` and `load` and keeps the result for 30 seconds, for one visit. It changes nothing on the page. When it fails, opening the page tries again, also when the page had opened already.

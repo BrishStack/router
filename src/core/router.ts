@@ -1,4 +1,5 @@
 import { browser, type History } from './history.js';
+import { ordinary } from './links.js';
 import { NotFound, Redirect } from './outcome.js';
 import { compile, fail, fill, match, type Options, optionsOf, type Params, parsePath } from './path.js';
 import type { AnyRoute, LazyOptions, Location, RouteTable, To } from './types.js';
@@ -16,6 +17,8 @@ export interface Match {
   readonly data: unknown;
   /** What was thrown, when `status` is `error`. */
   readonly error: unknown;
+  /** What to show when drawing `view` fails. `undefined` when no route around it has an `error` view. */
+  readonly errorView: unknown;
   /** The params of this route and its parents. */
   readonly params: Params;
   /** The query values of this route and its parents. */
@@ -31,6 +34,10 @@ export interface RouterState {
   readonly params: Params;
   readonly search: Values;
   readonly title: string | undefined;
+  /** The place of this page in the history of this visit. Back and Forward come to the same places again. */
+  readonly position: number;
+  /** A new place in the history. False after Back, Forward and `reload()`. */
+  readonly fresh: boolean;
 }
 
 export interface RouterOptions<Routes extends readonly AnyRoute[]> {
@@ -38,7 +45,7 @@ export interface RouterOptions<Routes extends readonly AnyRoute[]> {
   /** Where the app is on its site, such as `/app`. */
   base?: string | undefined;
   /** What to show for an address that no route has, and after `throw notFound()`. */
-  notFound?: { view?: unknown } | undefined;
+  notFound?: { view?: unknown; title?: string | undefined } | undefined;
   /** The `pending` view of routes that have none, and whose parents have none. */
   pending?: unknown;
   /** The `error` view of routes that have none, and whose parents have none. */
@@ -63,6 +70,11 @@ export interface Router<Table> {
   preload<Path extends keyof Table & string>(path: Path, ...to: To<Path, Table[Path]>): Promise<void>;
   /** Opens a whole address, such as one from `?next=`. It throws for one that is not in this app. */
   visit(address: string, options?: Go): void;
+  /**
+   * Has ordinary links inside an element open their pages here, without a page load. It leaves to the browser
+   * what is not a plain click, has no route, or only goes to a `#section` of this page. Returns a stop function.
+   */
+  listen(element: EventTarget): () => void;
   back(): void;
   /** Loads everything on this page again. The page stays until it is there. */
   reload(): void;
@@ -87,7 +99,7 @@ interface Entry {
   /** Equal for two that load the same. */
   key: string;
   pending: unknown;
-  error: unknown;
+  parent: Entry | undefined;
 }
 interface Target {
   location: Location;
@@ -100,6 +112,9 @@ interface Target {
 
 const MAX_REDIRECTS = 10;
 const PRELOAD_LASTS = 30_000;
+/** For the way back to a page that someone does not leave. */
+const TRY_AGAIN = 1000;
+const MAX_TRIES = 5;
 
 /** The parts of an address that starts with `/`. After a host, `//other.site` is only an odd path. */
 const parse = (address: string) => new URL(`http://x${address}`);
@@ -152,50 +167,64 @@ export function createRouter<const Routes extends readonly AnyRoute[]>(
     };
     const target: Target = { location, entries: [], found: found !== undefined, params: found?.params ?? {} };
     let search: Values = {};
-    let { pending, error } = options;
-    for (const [at, { route, path }] of (found?.chain ?? []).entries()) {
+    let { pending } = options;
+    for (const [at, { route, path, id }] of (found?.chain ?? []).entries()) {
       const own = optionsOf(route);
-      try {
-        // Each its own copy, so that one route cannot take values from another.
-        search = { ...search, ...own.search?.(new URLSearchParams(url.search)) };
-      } catch (error) {
-        target.bad ??= { at, error };
-      }
       const names = parsePath(path).map((part) => part.text);
       const params = Object.fromEntries(Object.entries(target.params).filter(([name]) => names.includes(name)));
       pending = own.pending ?? pending;
-      error = own.error ?? error;
-      const key = JSON.stringify([path, params, search]);
-      target.entries.push({ route, path, options: own, params, search, key, pending, error });
+      let key = '';
+      try {
+        // Each its own copy, so that one route cannot take values from another.
+        const all = { ...search, ...own.search?.(new URLSearchParams(url.search)) };
+        key = JSON.stringify([id, params, all], (name, value: unknown) =>
+          typeof value === 'bigint' || value instanceof Set || value instanceof Map
+            ? fail(`the search value "${name}" of "${path}" must be plain JSON.`)
+            : value,
+        );
+        search = all;
+      } catch (error) {
+        target.bad ??= { at, error };
+      }
+      target.entries.push({ route, path, options: own, params, search, key, pending, parent: target.entries[at - 1] });
     }
     return target;
   }
 
   // ---- What to show
 
-  const ready = (entry: Entry, data: unknown): Match => {
-    const { view } = whole(entry.route);
-    return { ...shared(entry), view, status: 'ready', data, error: undefined };
+  /** What `lazy` brought. The route's own options go before it. */
+  const lazyParts = new Map<AnyRoute, LazyOptions>();
+  const whole = (route: AnyRoute): Options => ({ ...lazyParts.get(route), ...optionsOf(route) }) as Options;
+  /** Its own, or that of the nearest parent. A parent may have brought it later. */
+  const errorOf = ({ route, parent }: Entry): unknown =>
+    whole(route).error ?? (parent ? errorOf(parent) : options.error);
+  const matchOf = (entry: Entry, more?: Partial<Match>): Match => {
+    const { route, path, params, search } = entry;
+    const { view } = whole(route);
+    const nothing = { data: undefined, error: undefined };
+    return { route, path, params, search, view, status: 'ready', ...nothing, errorView: errorOf(entry), ...more };
   };
-  const shared = ({ route, path, params, search }: Entry) => ({ route, path, params, search });
-  const missing = (): Match[] =>
-    options.notFound
-      ? [
-          {
-            ...{ route: { path: '', options: {} }, path: '', params: {}, search: {} },
-            ...{ view: options.notFound.view, status: 'ready', data: undefined, error: undefined },
-          },
-        ]
-      : [];
+  /** The keys of what is there in full. */
+  const keys = new WeakMap<Match, string>();
+  const ready = (entry: Entry, data?: unknown): Match => {
+    const match = matchOf(entry, { data });
+    keys.set(match, entry.key);
+    // Its title may throw: then it is not there.
+    titleOf([match]);
+    return match;
+  };
+  const nowhere = { route: { path: '', options: options.notFound ?? {} }, path: '', params: {}, search: {} };
+  const missing = options.notFound ? [matchOf(nowhere as unknown as Entry, { errorView: undefined })] : [];
   function failed(target: Target, at: number, error: unknown): Match[] {
     if (error instanceof NotFound) {
       target.found = false;
-      return missing();
+      return missing;
     }
     const entry = target.entries[at] as Entry;
-    const view = lazyParts.get(entry.route)?.error ?? entry.error;
+    const view = errorOf(entry);
     if (view === undefined) report(error);
-    return [{ ...shared(entry), view, status: 'error', data: undefined, error }];
+    return [matchOf(entry, { view, status: 'error', error, errorView: undefined })];
   }
   /** Somewhere to be seen, for an error that no view shows. */
   const report = (error: unknown) => (typeof reportError === 'function' ? reportError(error) : console.error(error));
@@ -210,26 +239,33 @@ export function createRouter<const Routes extends readonly AnyRoute[]>(
   }
 
   let state: RouterState;
+  /** More than 0 while listeners hear of a change. */
+  let telling = 0;
   const emit = (next: RouterState) => {
     state = next;
+    telling++;
     for (const listener of [...listeners]) {
       // One before it moved on: the rest have heard of the newer state already.
-      if (state !== next) return;
-      if (listeners.has(listener)) listener(next);
+      if (state !== next) break;
+      if (!listeners.has(listener)) continue;
+      try {
+        listener(next);
+      } catch (error) {
+        // A page that cannot be drawn must not keep the others, such as `ready()`, waiting.
+        report(error);
+      }
     }
+    telling--;
   };
   const show = (target: Target, matches: readonly Match[], status: RouterState['status'] = 'idle') => {
     const { location, params, found } = target;
     const search = target.entries.at(-1)?.search ?? {};
-    emit({ status, location, matches, found, params, search, title: titleOf(matches) });
+    emit({ status, location, matches, found, params, search, title: titleOf(matches), position: at, fresh });
   };
 
   // ---- Loading
 
-  /** What `lazy` brought, and the promises of what is under way. */
-  const lazyParts = new Map<AnyRoute, LazyOptions>();
   const lazyLoads = new Map<AnyRoute, Promise<unknown>>();
-  const whole = (route: AnyRoute): Options => ({ ...lazyParts.get(route), ...optionsOf(route) }) as Options;
   const unlock = (route: AnyRoute): Promise<unknown> | undefined => {
     const { lazy } = optionsOf(route);
     if (!lazy || lazyParts.has(route)) return undefined;
@@ -247,6 +283,8 @@ export function createRouter<const Routes extends readonly AnyRoute[]>(
     const { params, search } = entry;
     return whole(entry.route).load?.({ params, search, location, signal, parent });
   };
+  const same = (match: Match | undefined, { key }: Entry): match is Match =>
+    match !== undefined && keys.get(match) === key;
   const preloaded = new Map<string, { data: Promise<unknown>; until: number }>();
   const take = (key: string) => {
     const ready = preloaded.get(key);
@@ -276,14 +314,15 @@ export function createRouter<const Routes extends readonly AnyRoute[]>(
     const { entries, location } = target;
     const stopped = await check(target, signal);
     if (signal.aborted || stopped?.error instanceof Redirect) return stopped?.error;
-    const oldKeys = old.map((match) => JSON.stringify([match.path, match.params, match.search]));
     const loads: Promise<unknown>[] = [];
     for (const [at, entry] of entries.slice(0, stopped?.at).entries()) {
-      const kept = old[at];
-      const data =
-        kept?.status === 'ready' && kept.route === entry.route && oldKeys[at] === entry.key
-          ? Promise.resolve(kept.data)
-          : (take(entry.key) ?? get(entry, location, signal, loads[at - 1] ?? Promise.resolve(undefined)));
+      const load = () => get(entry, location, signal, loads[at - 1] ?? Promise.resolve(undefined));
+      // A preload that fails is no reason to show an error: it was only a try.
+      const again = (error: unknown) => {
+        if (signal.aborted) throw error;
+        return load();
+      };
+      const data = same(old[at], entry) ? Promise.resolve(old[at].data) : (take(entry.key)?.catch(again) ?? load());
       // Nobody waits for it when a parent fails first.
       data.catch(() => {});
       loads.push(data);
@@ -291,9 +330,7 @@ export function createRouter<const Routes extends readonly AnyRoute[]>(
     for (const [at, entry] of entries.entries()) {
       try {
         if (stopped?.at === at) throw stopped.error;
-        const match = ready(entry, await loads[at]);
-        titleOf([match]);
-        done.push(match);
+        done.push(ready(entry, await loads[at]));
       } catch (error) {
         if (signal.aborted || error instanceof Redirect) return error;
         done.push(...failed(target, at, error));
@@ -307,8 +344,11 @@ export function createRouter<const Routes extends readonly AnyRoute[]>(
   let current = new AbortController();
   /** The place in the history of what shows. */
   let at = history.position();
+  let fresh = false;
 
-  function open(target: Target, mode: Mode, again = false): void {
+  function open(target: Target, mode: Mode, again = false, added = mode !== 'stay'): void {
+    clearTimeout(timer);
+    wanted = leaving = undefined;
     current.abort();
     current = new AbortController();
     const { signal } = current;
@@ -320,37 +360,49 @@ export function createRouter<const Routes extends readonly AnyRoute[]>(
       if (mode !== 'stay') history.set(href, mode === 'replace' || href === history.get());
       mode = 'stay';
       at = history.position();
+      fresh = added;
     };
 
     const { entries, bad } = target;
-    if (!entries.slice(0, bad?.at).some(works)) {
-      arrive();
-      const good = entries.slice(0, bad?.at).map((entry) => ready(entry, undefined));
-      const last = bad ? failed(target, bad.at, bad.error) : target.found ? [] : missing();
-      show(target, [...good, ...last]);
-      return;
-    }
-
     let done: Match[] = [];
     const wait = () => {
-      const entry = target.entries[done.length];
+      const shown = [...done];
+      // Parents that stay are there, whatever is still being asked or loaded.
+      for (const entry of target.entries.slice(shown.length)) {
+        const kept = old[shown.length];
+        if (!same(kept, entry)) break;
+        shown.push(kept);
+      }
+      const entry = target.entries[shown.length];
       if (signal.aborted || entry?.pending === undefined) return false;
       arrive();
-      const match: Match = {
-        ...shared(entry),
-        view: entry.pending,
-        status: 'pending',
-        data: undefined,
-        error: undefined,
-      };
-      show(target, [...done, match], 'loading');
+      show(target, [...shown, matchOf(entry, { view: entry.pending, status: 'pending' })], 'loading');
       return true;
     };
-    // With no old page there is nothing to wait for.
-    if (!(first && wait())) emit({ ...(state ?? empty(target)), status: 'loading' });
+    const sync = !entries.slice(0, bad?.at).some(works);
+    // A new move begins. A page that is there at once says so only when it cancels another. A listener that moves
+    // on has heard it already. On the first page there is no old one to wait on.
+    if (first) sync || wait() || show(target, [], 'loading');
+    else if (state.status === 'loading' ? !telling : !sync) emit({ ...state, status: 'loading' });
     // A listener may have moved on by now.
     if (signal.aborted) return;
-    const timer = again || first ? undefined : setTimeout(wait, options.pendingAfter ?? 500);
+    if (sync) {
+      arrive();
+      const matches: Match[] = [];
+      try {
+        for (const [at, entry] of entries.entries()) {
+          if (bad?.at === at) throw bad.error;
+          matches.push(ready(entry));
+        }
+        if (!target.found) matches.push(...missing);
+      } catch (error) {
+        matches.push(...failed(target, matches.length, error));
+      }
+      show(target, matches);
+      return;
+    }
+    // On the first page once more, for the parents that had nothing to load.
+    const soon = again ? undefined : setTimeout(wait, first ? 0 : (options.pendingAfter ?? 500));
 
     const run = async () => {
       for (let hops = 0; ; hops++) {
@@ -365,6 +417,7 @@ export function createRouter<const Routes extends readonly AnyRoute[]>(
             target = find(href(path, to));
             // The page that sends on is not one to come back to.
             if (mode === 'stay') mode = 'replace';
+            added = true;
             if (target.found && target.entries.length) continue;
           } catch (error) {
             target = from;
@@ -372,28 +425,29 @@ export function createRouter<const Routes extends readonly AnyRoute[]>(
             done = failed(target, 0, error);
           }
         }
-        clearTimeout(timer);
+        clearTimeout(soon);
         arrive();
-        return show(target, target.entries.length ? done : missing());
+        return show(target, target.entries.length ? done : missing);
       }
     };
-    void run().finally(() => clearTimeout(timer));
+    void run().finally(() => clearTimeout(soon));
   }
-  const empty = ({ location, found, params }: Target): RouterState => ({
-    ...{ status: 'loading', location, matches: [], found, params, search: {}, title: undefined },
-  });
-
   // ---- Leaving
 
   type Block = { when: () => boolean; ask: ((to: Location) => boolean | Promise<boolean>) | undefined };
   const blocks = new Set<Block>();
   let question = 0;
+  /** Who minds that this page makes way for another. */
+  const minding = (target: Target) => {
+    const page = (at: Match | Entry | undefined, { params }: RouterState | Target) =>
+      JSON.stringify([at?.path, params]);
+    const here = page(state.matches.at(-1), state) === page(target.entries.at(-1), target);
+    return here ? [] : [...blocks].filter((b) => b.when());
+  };
   /** Runs `leave` when nobody minds. */
   function move(target: Target, leave: () => void): void {
     const mine = ++question;
-    const page = (path: string | undefined, params: Params) => JSON.stringify([path, params]);
-    const here = page(state.matches.at(-1)?.path, state.params);
-    const asked = here === page(target.entries.at(-1)?.path, target.params) ? [] : [...blocks].filter((b) => b.when());
+    const asked = minding(target);
     if (!asked.length) {
       leave();
       return;
@@ -408,26 +462,75 @@ export function createRouter<const Routes extends readonly AnyRoute[]>(
     move(target, () => open(target, replace ? 'replace' : 'push'));
   };
 
-  /** Moves of our own, to take back a Back that has to wait. */
-  const expected: (() => void)[] = [];
-  const unlisten = history.listen(() => {
-    const own = expected.shift();
-    if (own) return own();
+  /** Where Back wanted to go, while we return to the page that shows, to ask there. */
+  let wanted: { target: Target; position: number; added: boolean } | undefined;
+  /** Someone agreed to leave: the next arrival is not asked about. */
+  let leaving: typeof wanted;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let tries: number;
+  /** A link can put another page in the place of the one that shows. */
+  const isHome = ({ location }: Target) => history.position() === at && location.href === state.location.href;
+  /** Returns to the page that shows. Browsers forget a move when another one was on its way, so it tries again. */
+  const home = () => {
+    const steps = at - history.position();
+    // `history.go(0)` would load the page again.
+    if (steps && tries++ < MAX_TRIES) {
+      timer = setTimeout(home, TRY_AGAIN);
+      history.move(steps);
+    } else ask(!isHome(find(history.get())));
+  };
+  /** Asks about `wanted`, on the page that shows. A `lost` one has no way back, and gets a new place. */
+  const ask = (lost: boolean) => {
+    const { target, position, added } = wanted as NonNullable<typeof wanted>;
+    wanted = undefined;
+    if (lost) {
+      history.set(state.location.href, false);
+      at = history.position();
+      emit({ ...state, position: at, fresh: false });
+    }
+    // What was loading has been cancelled.
+    if (state.status === 'loading') open(find(history.get()), 'stay');
+    move(target, () => {
+      if (lost) return open(target, 'push');
+      leaving = { target, position, added };
+      // They said yes: when the browser forgets the move, or the place is gone, the page opens as a new one.
+      timer = setTimeout(() => open(target, 'push'), TRY_AGAIN);
+      history.move(position - history.position());
+    });
+  };
+  // The place it arrives at tells what a move was. Two of them can come in any order.
+  const unlisten = history.listen((added = false) => {
+    clearTimeout(timer);
+    const position = history.position();
     const target = find(history.get());
-    const steps = history.position() - at;
-    const leave = () => open(target, 'stay');
-    if (!steps || ![...blocks].some((b) => b.when())) return move(target, leave);
-    // The browser has moved already: back to where we were, then ask.
-    expected.push(() =>
-      move(target, () => {
-        expected.push(leave);
-        history.move(steps);
-      }),
-    );
-    history.move(-steps);
+    if (wanted && isHome(target)) return ask(false);
+    const agreed = leaving;
+    leaving = undefined;
+    const leave = () => open(target, 'stay', false, added || agreed?.added);
+    // Coming back to the page that shows is not leaving it.
+    if (agreed || isHome(target)) return leave();
+    if (!minding(target).length) return move(target, leave);
+    question++;
+    current.abort();
+    // The first one: a later one may be our own return, on its way. That gets a moment, but may be forgotten.
+    if (wanted) timer = setTimeout(home, TRY_AGAIN / 5);
+    else {
+      wanted = { target, position, added };
+      tries = 0;
+      home();
+    }
   });
 
   open(find(history.get()), 'stay');
+
+  /** An address from outside, when it is one of this app. */
+  const inApp = (address: string) => {
+    const url = address.startsWith('/') ? parse(address) : undefined;
+    // `/\t/other.site` and `/\other.site` have become `//other.site` here, as they would in a browser.
+    return !url || url.pathname.startsWith('//') || inside(url.pathname) === undefined
+      ? undefined
+      : url.pathname + url.search + url.hash;
+  };
 
   const router = {
     get state() {
@@ -440,23 +543,39 @@ export function createRouter<const Routes extends readonly AnyRoute[]>(
     go: (path: string, to?: Go) => travel(href(path, to as object), to?.replace),
     href: (path: string, to?: object) => history.href(href(path, to)),
     visit(address: string, to?: Go) {
-      const url = address.startsWith('/') ? parse(address) : undefined;
-      // `/\t/other.site` and `/\other.site` have become `//other.site` here, as they would in a browser.
-      if (!url || url.pathname.startsWith('//') || inside(url.pathname) === undefined)
-        return fail(`"${address}" is not an address in this app.`);
-      travel(url.pathname + url.search + url.hash, to?.replace);
+      travel(inApp(address) ?? fail(`"${address}" is not an address in this app.`), to?.replace);
+    },
+    listen(element: EventTarget) {
+      const click = (event: Event) => {
+        const path = event.composedPath();
+        const link = path.find((node) => node instanceof HTMLAnchorElement && node.href) as
+          | HTMLAnchorElement
+          | undefined;
+        if (!link || path.indexOf(link) >= path.indexOf(element) || !ordinary(event as MouseEvent, link)) return;
+        const { href } = link;
+        const start = new URL(history.href('/'), document.baseURI).href;
+        const address = href.startsWith(start) ? inApp(`/${href.slice(start.length)}`) : undefined;
+        if (!address || !find(address).found) return;
+        const [page, section] = href.split('#');
+        // The browser goes to a section by itself, and its focus with it.
+        if (section !== undefined && !start.includes('#') && page === location.href.split('#')[0]) return;
+        event.preventDefault();
+        travel(address);
+      };
+      // The last to hear of it, after every handler that may stop it.
+      window.addEventListener('click', click);
+      return () => window.removeEventListener('click', click);
     },
     async preload(path: string, to?: object) {
       const target = find(href(path, to));
       const { signal } = new AbortController();
       if (await check(target, signal)) return;
       for (const [key, { until }] of preloaded) if (until <= Date.now()) preloaded.delete(key);
-      const shown = new Map(state.matches.map((m) => [JSON.stringify([m.path, m.params, m.search]), m]));
       let parent: Promise<unknown> = Promise.resolve(undefined);
-      for (const entry of target.entries) {
+      for (const [at, entry] of target.entries.entries()) {
         const { key } = entry;
-        const known = shown.get(key);
-        if (known?.status === 'ready') {
+        const known = state.matches[at];
+        if (same(known, entry)) {
           parent = Promise.resolve(known.data);
           continue;
         }
@@ -469,6 +588,8 @@ export function createRouter<const Routes extends readonly AnyRoute[]>(
     },
     back: () => history.move(-1),
     reload() {
+      // On the way back to a page that asks: the address is not that of the page now.
+      if (wanted) return;
       preloaded.clear();
       open(find(history.get()), 'stay', true);
     },
@@ -492,6 +613,8 @@ export function createRouter<const Routes extends readonly AnyRoute[]>(
     },
     stop() {
       unlisten();
+      clearTimeout(timer);
+      question++;
       current.abort();
     },
   };

@@ -117,9 +117,15 @@ interface Place<Search> {
   /** The part after `#`, without it. */
   hash?: string | undefined;
 }
+/** The params of a path. Of one of several paths, those of all: any of them may be the one. */
+type Needed<Path extends string> = (Path extends string ? (params: ParamsOf<Path>) => void : never) extends (
+  params: infer All,
+) => void
+  ? All
+  : never;
 /** Params are asked for only by paths that need them. */
 export type To<Path extends string, Search, More = unknown> =
   // biome-ignore lint/complexity/noBannedTypes: the question is whether every param may be left out.
-  {} extends ParamsOf<Path>
-    ? [options?: Place<Search> & More & { params?: Values<ParamsOf<Path>> }]
-    : [options: Place<Search> & More & { params: Values<ParamsOf<Path>> }];
+  {} extends Needed<Path>
+    ? [options?: Place<Search> & More & { params?: Values<Needed<Path>> }]
+    : [options: Place<Search> & More & { params: Values<Needed<Path>> }];

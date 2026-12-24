@@ -210,6 +210,19 @@ describe('moving', () => {
     router.go('/a');
     expect(last.mock.calls).toEqual([['/b']]);
   });
+  it('a listener that throws does not keep the others waiting, and is reported', async () => {
+    const report = vi.fn();
+    vi.stubGlobal('reportError', report);
+    const router = open(routes);
+    const heard = vi.fn();
+    router.subscribe(() => {
+      throw new Error('cannot draw');
+    });
+    router.subscribe(heard);
+    router.go('/a');
+    vi.unstubAllGlobals();
+    expect([heard.mock.calls.length, String(report.mock.calls[0])]).toEqual([1, 'Error: cannot draw']);
+  });
   it('gives a new state each time, and never changes an old one', () => {
     const router = open(routes);
     const before = router.state;

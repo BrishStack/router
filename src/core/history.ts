@@ -7,8 +7,11 @@ export interface History {
   move(steps: number): void;
   /** The place of this address among those of this visit. It tells Back from Forward. */
   position(): number;
-  /** Runs when the address changed in another way than `set()`, such as the Back button. Returns a stop function. */
-  listen(changed: () => void): () => void;
+  /**
+   * Runs when the address changed in another way than `set()`, such as the Back button. `added` is true when
+   * it is a new address, such as one typed after the `#`. Returns a stop function.
+   */
+  listen(changed: (added?: boolean) => void): () => void;
   /** What a link needs in `href` to get to an address. */
   href(address: string): string;
   /** Has the browser ask before the tab closes, while `when()` is true. Returns a stop function. */
@@ -19,15 +22,19 @@ const KEY = 'bs-router';
 
 function inBrowser(get: () => string, href: (address: string) => string): History {
   let last = 0;
+  let lastAddress: string | undefined;
+  const known = (): unknown => window.history.state?.[KEY];
   const write = (method: 'pushState' | 'replaceState', position: number, state: object | null, address?: string) => {
     window.history[method]({ ...state, [KEY]: position }, '', address);
     last = position;
   };
   const position = () => {
-    const known: unknown = window.history.state?.[KEY];
+    const place = known();
     // An entry of someone else, such as an address typed after the `#`, comes after the last one.
-    if (typeof known !== 'number') write('replaceState', last + 1, window.history.state);
-    else last = known;
+    // Firefox clears the state when a link to the same `#section` is used again: that is no new entry.
+    if (typeof place !== 'number') write('replaceState', get() === lastAddress ? last : last + 1, window.history.state);
+    else last = place;
+    lastAddress = get();
     return last;
   };
   return {
@@ -36,11 +43,13 @@ function inBrowser(get: () => string, href: (address: string) => string): Histor
     position,
     set(address, replace) {
       write(replace ? 'replaceState' : 'pushState', position() + (replace ? 0 : 1), null, href(address));
+      lastAddress = get();
     },
     move: (steps) => window.history.go(steps),
     listen(changed) {
-      window.addEventListener('popstate', changed);
-      return () => window.removeEventListener('popstate', changed);
+      const popped = () => changed(typeof known() !== 'number');
+      window.addEventListener('popstate', popped);
+      return () => window.removeEventListener('popstate', popped);
     },
     guard(when) {
       const ask = (event: Event) => when() && event.preventDefault();

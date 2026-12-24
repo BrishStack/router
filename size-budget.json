@@ -1,4 +1,10 @@
-{
-  ".": 4900,
-  "core": 4900
-}
+[
+  { "from": "core/index.js", "names": "createRouter, route", "budget": 5200 },
+  { "from": "core/index.js", "names": "createRouter, route, afterMove", "budget": 6400 },
+  { "from": "index.js", "names": "createRouter, route, RouterView, Outlet, Link", "budget": 7600 },
+  {
+    "from": "core/index.js",
+    "names": "createRouter, route, afterMove, hash, memory, redirect, notFound",
+    "budget": 6600
+  }
+]

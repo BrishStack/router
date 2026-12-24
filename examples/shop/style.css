@@ -1,0 +1,197 @@
+:root {
+  color-scheme: light dark;
+  --page: #fbfaf5;
+  --card: #fff;
+  --text: #22302a;
+  --quiet: #55645c;
+  --line: #d9ddd2;
+  --leaf: #1f6b4a;
+  --on-leaf: #fff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #141b17;
+    --card: #1d2621;
+    --text: #e8ede6;
+    --quiet: #a5b3aa;
+    --line: #35423b;
+    --leaf: #7fd0a5;
+    --on-leaf: #10201a;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font:
+    1.0625rem / 1.6 system-ui,
+    sans-serif;
+}
+header,
+main,
+footer {
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+header {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1.5rem;
+  border-bottom: 1px solid var(--line);
+}
+main {
+  min-height: 70vh;
+}
+footer {
+  color: var(--quiet);
+  font-size: 0.875rem;
+}
+h1,
+h2,
+.brand {
+  font-family: Georgia, serif;
+  line-height: 1.2;
+}
+h1 {
+  font-size: clamp(1.8rem, 7vw, 2.6rem);
+  margin: 1rem 0;
+}
+/* They get the focus after a move, and are not controls. */
+h1:focus,
+main:focus {
+  outline: none;
+}
+a {
+  color: var(--leaf);
+}
+:focus-visible {
+  outline: 3px solid var(--leaf);
+  outline-offset: 2px;
+}
+.brand {
+  font-size: 1.3rem;
+  font-weight: bold;
+  text-decoration: none;
+}
+header nav {
+  display: flex;
+  gap: 1rem;
+}
+nav a {
+  display: inline-block;
+  padding: 0.4rem 0;
+}
+nav a[data-active] {
+  color: var(--text);
+  font-weight: 600;
+  text-decoration-thickness: 3px;
+}
+.bar {
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 3px;
+  background: var(--leaf);
+  animation: wait 1s infinite alternate;
+}
+@keyframes wait {
+  from {
+    opacity: 0.2;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bar {
+    animation: none;
+  }
+}
+.skip:not(:focus) {
+  position: absolute;
+  clip-path: inset(50%);
+}
+.lead {
+  font-size: 1.2rem;
+}
+.button,
+button {
+  display: inline-block;
+  padding: 0.55rem 1.1rem;
+  border: 0;
+  border-radius: 0.4rem;
+  background: var(--leaf);
+  color: var(--on-leaf);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+form {
+  display: grid;
+  gap: 0.6rem;
+  justify-items: start;
+  max-width: 24rem;
+}
+input,
+select {
+  min-height: 2.75rem;
+  padding: 0.4rem 0.7rem;
+  border: 1px solid var(--quiet);
+  border-radius: 0.4rem;
+  background: var(--card);
+  color: inherit;
+  font: inherit;
+}
+input {
+  width: 100%;
+}
+.filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+.cards {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+.cards li {
+  display: grid;
+  grid-template-columns: 1fr auto 4.5rem;
+  gap: 1rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--card);
+}
+.cards span {
+  color: var(--quiet);
+}
+.cards b {
+  text-align: right;
+}
+.pages a {
+  min-width: 2.75rem;
+  text-align: center;
+}
+.pages a:not([aria-current]),
+.account nav a:not([aria-current]) {
+  color: var(--leaf);
+  font-weight: normal;
+}
+.account nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+}
+.photo {
+  height: 60vh;
+  margin: 1.5rem 0;
+  border-radius: 0.5rem;
+  background: linear-gradient(160deg, var(--leaf), var(--line));
+}

@@ -12,8 +12,10 @@ type Part = { kind: 'text' | 'param' | 'rest'; text: string; optional: boolean }
 export interface Pattern {
   parts: Part[];
   /** The route with its parents, outermost first. */
-  chain: { route: AnyRoute; path: string }[];
+  chain: Link[];
 }
+/** `id` tells two routes with the same whole path apart. */
+type Link = { route: AnyRoute; path: string; id: number };
 const RANK = { text: 0, param: 2, rest: 3 };
 /** Between fixed text and a param: `/files` is a better match than `/files/*path`. */
 const END = 1;
@@ -68,11 +70,12 @@ export interface Compiled {
 export function compile(routes: readonly AnyRoute[]): Compiled {
   const byShape = new Map<string, Pattern>();
   const paths = new Map<string, Part[]>();
+  let id = 0;
   const visit = (route: AnyRoute, before: string, parents: Pattern['chain']) => {
     parsePath(route.path);
     const whole = route.path === '/' ? before : before + route.path;
     const path = whole || '/';
-    const chain = [...parents, { route, path }];
+    const chain = [...parents, { route, path, id: id++ }];
     const children = optionsOf(route).children ?? [];
     if (route.path !== '/' || !children.length) {
       const parts = parsePath(path);

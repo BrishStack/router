@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   type AnyRoute,
+  browser,
   createRouter,
+  type History,
+  hash,
   memory,
   notFound,
   type RouterOptions,
@@ -208,6 +211,16 @@ describe('pending', () => {
     expect([views(router.state), router.state.status]).toEqual(['wait', 'loading']);
     slow.done(1);
     expect(views(await router.ready())).toBe('home');
+  });
+  it('on the first page shows inside the parents that have nothing to load', async () => {
+    const data = later();
+    const router = open([
+      route('/', { view: 'shell', children: [route('/', { view: 'a', pending: 'wait', load: () => data.promise })] }),
+    ]);
+    await settle();
+    expect([router.state.status, views(router.state)]).toEqual(['loading', 'shell>wait']);
+    data.done(1);
+    expect(views(await router.ready())).toBe('shell>a');
   });
   it('does not take the page away while it reloads', async () => {
     let slow = later();
@@ -594,12 +607,460 @@ it('preload takes the data of a parent that shows already', async () => {
   expect(router.state.matches.map((m) => m.data)).toEqual(['tea shop', 'order of tea shop']);
 });
 
+/**
+ * A history whose moves arrive late, one by one, as in a browser. A `lossy` one forgets a move that a
+ * listener asks for while another is on its way, as Chromium does.
+ */
+function late(start: string, lossy = false): History {
+  const inner = memory(start);
+  let waiting = 0;
+  let telling = false;
+  return {
+    ...inner,
+    move(steps) {
+      if (lossy && waiting && telling) return;
+      waiting++;
+      setTimeout(() => {
+        waiting--;
+        telling = true;
+        inner.move(steps);
+        telling = false;
+      }, 4 * waiting);
+    },
+  };
+}
+
+/**
+ * The history of a browser: `go()` arrives later, and `lost()` ones never do. `replace` and `add` are what
+ * `location.replace()` and a link do, which leave an entry without our state.
+ */
+function tab({ takes = 5, lost = () => false }: { takes?: number; lost?: () => boolean } = {}) {
+  type Entry = { url: string; state: unknown };
+  const entries: Entry[] = [{ url: 'http://x/', state: null }];
+  let at = 0;
+  const listeners = new Set<() => void>();
+  const tell = () => {
+    for (const listener of [...listeners]) listener();
+  };
+  const full = (url = '') => new URL(url, entries[at]?.url).href;
+  const push = (state: unknown, url?: string) => {
+    const entry = { url: full(url), state };
+    entries.splice(++at, entries.length, entry);
+  };
+  const put = (state: unknown, url?: string) => {
+    entries[at] = { url: full(url), state };
+  };
+  const go = vi.fn((steps: number) => {
+    if (lost()) return;
+    setTimeout(() => {
+      if (!entries[at + steps]) return;
+      at += steps;
+      tell();
+    }, takes);
+  });
+  vi.stubGlobal('window', {
+    history: {
+      get state() {
+        return entries[at]?.state;
+      },
+      pushState: (state: unknown, _: string, url?: string) => push(state, url),
+      replaceState: (state: unknown, _: string, url?: string) => put(state, url ?? entries[at]?.url),
+      go,
+    },
+    addEventListener: (name: string, listener: () => void) => name === 'popstate' && listeners.add(listener),
+    removeEventListener: (_: string, listener: () => void) => listeners.delete(listener),
+  });
+  const part = (name: 'pathname' | 'search' | 'hash') => new URL(entries[at]?.url ?? '')[name];
+  vi.stubGlobal('location', {
+    get pathname() {
+      return part('pathname');
+    },
+    get search() {
+      return part('search');
+    },
+    get hash() {
+      return part('hash');
+    },
+  });
+  return {
+    go,
+    replace(url: string) {
+      put(null, url);
+      tell();
+    },
+    add(url: string) {
+      push(null, url);
+      tell();
+    },
+    addresses: () => entries.map(({ url }) => url.slice('http://x'.length)),
+  };
+}
+
+describe('Back while a page is blocked, in a browser', () => {
+  const start = (options?: Parameters<typeof tab>[0], use = browser) => {
+    const place = tab(options);
+    const history = use();
+    const router = createRouter({
+      history,
+      routes: [
+        route('/', { view: 'home' }),
+        route('/a', { view: 'a' }),
+        route('/form', { view: 'form' }),
+        route('/c', { view: 'c' }),
+        route('/slow', { view: 'slow', load: () => new Promise((done) => setTimeout(done, 3000)) }),
+      ],
+    });
+    const form = { dirty: false, leave: false };
+    const ask = vi.fn(async (_: { href: string }) => form.leave);
+    router.block(() => form.dirty, ask);
+    const seen: string[] = [];
+    router.subscribe((state) => seen.push(views(state)));
+    const now = () => [history.get(), router.state.location.href, views(router.state), router.state.status];
+    const page = (address: string, view: string) => [address, address, view, 'idle'];
+    const asked = () => ask.mock.calls.map(([to]) => to.href);
+    return { place, router, form, seen, now, page, asked };
+  };
+  const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+
+  it('location.replace() to a #section of the page is no reason to ask', async () => {
+    const { place, router, form, now, page, asked } = start();
+    router.go('/a');
+    router.go('/form');
+    form.dirty = true;
+    place.replace('/form#x');
+    await wait(10_000);
+    expect(now()).toEqual(page('/form#x', 'form'));
+    expect([asked(), place.go.mock.calls.length, vi.getTimerCount()]).toEqual([[], 0, 0]);
+  });
+  for (const leave of [false, true]) {
+    const name = leave ? 'leave' : 'stay';
+    it(`Back after a location.replace(), to a page that cannot be found again (${name})`, async () => {
+      const { place, router, form, seen, now, page, asked } = start();
+      router.go('/a');
+      router.go('/form');
+      place.replace('/form#x');
+      Object.assign(form, { dirty: true, leave });
+      seen.length = 0;
+      router.back();
+      await wait(4900);
+      expect([asked(), new Set(seen)]).toEqual([[], new Set()]);
+      await wait(5000);
+      expect(asked()).toEqual(['/a']);
+      expect(now()).toEqual(leave ? page('/a', 'a') : page('/form#x', 'form'));
+      expect(place.addresses()).toEqual(['/', '/a', '/form#x', ...(leave ? ['/a'] : [])]);
+      expect(router.state.position).toBe(leave ? 4 : 3);
+      expect(router.state.fresh).toBe(leave);
+      expect([place.go.mock.calls.length, vi.getTimerCount()]).toEqual([6, 0]);
+    });
+    it(`a #section link in a page that loads, two steps back (${name})`, async () => {
+      const { place, router, form, seen, now, page, asked } = start();
+      router.go('/slow');
+      await wait(3100);
+      router.go('/a');
+      router.go('/form');
+      place.go(-2);
+      await wait(20);
+      Object.assign(form, { dirty: true, leave });
+      seen.length = 0;
+      place.add('/slow#s');
+      await wait(5100);
+      expect(new Set(seen)).toEqual(new Set(['form']));
+      await wait(5000);
+      expect(asked()).toEqual(['/slow#s']);
+      expect(now()).toEqual(leave ? page('/slow#s', 'slow') : page('/form', 'form'));
+      expect(vi.getTimerCount()).toBe(0);
+    });
+    it(`another page by location.replace() is what it asks about (${name})`, async () => {
+      const { place, router, form, now, page, asked } = start({}, hash);
+      router.go('/a');
+      router.go('/form');
+      Object.assign(form, { dirty: true, leave });
+      place.replace('#/c');
+      await wait(10_000);
+      expect(asked()).toEqual(['/c']);
+      expect(now()).toEqual(leave ? page('/c', 'c') : page('/form', 'form'));
+      expect(vi.getTimerCount()).toBe(0);
+    });
+  }
+  it('someone who agreed to leave does, also when the browser forgets the move, and is asked the next time', async () => {
+    let goes = 0;
+    // The first is Back, the second our return, the third the one after the answer.
+    const { router, form, now, page, asked } = start({ lost: () => ++goes === 3 });
+    router.go('/a');
+    router.go('/form');
+    Object.assign(form, { dirty: true, leave: true });
+    router.back();
+    await wait(5000);
+    expect(now()).toEqual(page('/a', 'a'));
+    expect([asked(), vi.getTimerCount()]).toEqual([['/a'], 0]);
+    router.go('/form');
+    form.dirty = true;
+    form.leave = false;
+    router.back();
+    await wait(5000);
+    expect(now()).toEqual(page('/form', 'form'));
+  });
+  it('someone who agreed to go Forward does, also when that place cannot be found again', async () => {
+    const { place, router, form, now, page, asked } = start();
+    router.go('/form');
+    router.go('/c');
+    place.replace('/c#x');
+    router.back();
+    await wait(100);
+    Object.assign(form, { dirty: true, leave: true });
+    place.go(1);
+    await wait(10_000);
+    expect(now()).toEqual(page('/c#x', 'c'));
+    expect([asked(), vi.getTimerCount()]).toEqual([['/c#x'], 0]);
+    form.leave = false;
+    router.back();
+    await wait(10_000);
+    expect(now()).toEqual(page('/c#x', 'c'));
+  });
+  it('reload() on the way back to the page does not leave it', async () => {
+    const { router, form, now, page, asked } = start({ takes: 20 });
+    router.go('/a');
+    router.go('/form');
+    form.dirty = true;
+    router.back();
+    await wait(25);
+    router.reload();
+    await wait(5000);
+    expect(now()).toEqual(page('/form', 'form'));
+    expect(asked()).toEqual(['/a']);
+  });
+  it('asks once when a move takes 300 ms, and tries again when one was lost', async () => {
+    for (const lost of [0, 1, 4]) {
+      let left = 0;
+      const { place, router, form, now, page, asked } = start({ takes: 300, lost: () => left-- > 0 });
+      router.go('/a');
+      router.go('/form');
+      router.go('/c');
+      router.back();
+      await wait(400);
+      form.dirty = true;
+      place.go(-1);
+      left = lost;
+      await wait(10_000);
+      expect([asked(), ...now()]).toEqual([['/a'], ...page('/form', 'form')]);
+      expect(place.addresses()).toEqual(['/', '/a', '/form', '/c']);
+      expect(vi.getTimerCount()).toBe(0);
+      // It counts from the start again.
+      place.go(1);
+      left = 4;
+      await wait(10_000);
+      expect([asked(), ...now()]).toEqual([['/a', '/c'], ...page('/form', 'form')]);
+      expect(place.addresses()).toEqual(['/', '/a', '/form', '/c']);
+      router.stop();
+    }
+  });
+  it('two at once, with a page after this one: asks once, about the first, also when moves are slow', async () => {
+    for (const takes of [5, 150, 300, 900]) {
+      const { place, router, form, now, page, asked } = start({ takes });
+      router.go('/a');
+      router.go('/form');
+      router.go('/c');
+      router.back();
+      await wait(1000);
+      form.dirty = true;
+      place.go(-1);
+      await wait(2);
+      place.go(-1);
+      await wait(12_000);
+      expect([takes, asked(), ...now()]).toEqual([takes, ['/a'], ...page('/form', 'form')]);
+      expect([place.addresses(), vi.getTimerCount()]).toEqual([['/', '/a', '/form', '/c'], 0]);
+      router.stop();
+    }
+  });
+  it('two at once, and the browser forgets our return: it is back soon', async () => {
+    let gos = 0;
+    // The third is ours.
+    const { place, router, form, now, page, asked } = start({ lost: () => ++gos === 3 });
+    router.go('/a');
+    router.go('/form');
+    form.dirty = true;
+    place.go(-1);
+    await wait(2);
+    place.go(-1);
+    await wait(500);
+    expect([asked(), ...now()]).toEqual([['/a'], ...page('/form', 'form')]);
+  });
+  it('a link that takes the place of the page while it returns there', async () => {
+    const { place, router, form, now, page, asked } = start({}, hash);
+    router.go('/a');
+    router.go('/form');
+    form.dirty = true;
+    router.back();
+    await wait(6);
+    place.add('#/c');
+    await wait(10_000);
+    expect([asked(), ...now()]).toEqual([['/a'], ...page('/form', 'form')]);
+    expect(place.addresses()).toEqual(['/', '/#/a', '/#/c', '/#/form']);
+  });
+  it('never go(0): when it is there and the news is late, it asks', async () => {
+    const history = memory('/');
+    const listen = history.listen;
+    let slow = 0;
+    history.listen = (tell) => listen((added) => (slow ? setTimeout(() => tell(added), slow) : tell(added)));
+    const move = vi.spyOn(history, 'move');
+    const routes = [route('/', { view: 'home' }), route('/a', { view: 'a' })] as const;
+    const router = createRouter({ history, routes });
+    router.go('/a');
+    const ask = vi.fn(() => false);
+    router.block(() => true, ask);
+    slow = 1500;
+    router.back();
+    await wait(10_000);
+    expect([ask.mock.calls.length, history.get(), views(router.state)]).toEqual([1, '/a', 'a']);
+    expect(move.mock.calls).toEqual([[-1], [1]]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+  it('a new address is fresh, also after a question', async () => {
+    const { place, router, form } = start({}, hash);
+    place.add('#/a');
+    expect([router.state.location.href, router.state.fresh]).toEqual(['/a', true]);
+    Object.assign(form, { dirty: true, leave: true });
+    place.add('#/c');
+    await wait(100);
+    expect([router.state.location.href, router.state.fresh]).toEqual(['/c', true]);
+    router.back();
+    await wait(100);
+    expect([router.state.location.href, router.state.fresh]).toEqual(['/a', false]);
+  });
+});
+
+describe('Back while a page is blocked: page and address agree', () => {
+  const routes = [
+    route('/', { view: 'home' }),
+    route('/slow', { view: 'slow', load: () => new Promise((done) => setTimeout(done, 100)) }),
+    route('/form', { view: 'form' }),
+    route('/other', { view: 'other' }),
+  ] as const;
+  for (const [kind, history] of [
+    ['memory', () => memory('/')],
+    ['late', () => late('/')],
+    ['lossy', () => late('/', true)],
+  ] as const)
+    for (const leave of [false, true]) {
+      const start = () => {
+        const place = history();
+        const router = createRouter({ history: place, routes });
+        const form = { dirty: false };
+        const ask = vi.fn(async () => {
+          await new Promise((done) => setTimeout(done, 300));
+          return leave;
+        });
+        router.block(() => form.dirty, ask);
+        const both = () => [place.get(), views(router.state), router.state.status];
+        return { router, form, ask, both };
+      };
+      it(`asked while a page reached with Back loads (${kind}, ${leave ? 'leave' : 'stay'})`, async () => {
+        const { router, form, both } = start();
+        router.go('/slow');
+        await vi.advanceTimersByTimeAsync(200);
+        router.go('/form');
+        router.back();
+        await vi.advanceTimersByTimeAsync(20);
+        form.dirty = true;
+        router.back();
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(both()).toEqual(leave ? ['/', 'home', 'idle'] : ['/form', 'form', 'idle']);
+      });
+      it(`asked while a page reached with go() loads (${kind}, ${leave ? 'leave' : 'stay'})`, async () => {
+        const { router, form, both } = start();
+        router.go('/form');
+        router.go('/slow');
+        await vi.advanceTimersByTimeAsync(10);
+        form.dirty = true;
+        router.back();
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(both()).toEqual(leave ? ['/', 'home', 'idle'] : ['/form', 'form', 'idle']);
+      });
+      it(`two at once (${kind}, ${leave ? 'leave' : 'stay'})`, async () => {
+        const { router, form, ask, both } = start();
+        router.go('/slow');
+        await vi.advanceTimersByTimeAsync(200);
+        router.go('/form');
+        form.dirty = true;
+        router.back();
+        router.back();
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(ask).toHaveBeenCalled();
+        const [address, view, status] = both();
+        expect([address, status]).toEqual([view === 'home' ? '/' : `/${view}`, 'idle']);
+        expect(view === 'form').toBe(!leave);
+      });
+    }
+  const blocked = () => {
+    const history = late('/');
+    const router = createRouter({ history, routes });
+    router.go('/form');
+    const form = { dirty: true };
+    const answers: ((leave: boolean) => void)[] = [];
+    router.block(
+      () => form.dirty,
+      () => new Promise((done) => void answers.push(done)),
+    );
+    const both = () => [history.get(), views(router.state)];
+    return { history, router, form, answers, both };
+  };
+  it('a second Back asks again, and the answer to the first no longer counts', async () => {
+    const { history, router, answers, both } = blocked();
+    const move = vi.spyOn(history, 'move');
+    router.back();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(answers.length).toBe(1);
+    router.back();
+    // It has arrived there, and is on its way back to the page.
+    await vi.advanceTimersByTimeAsync(5);
+    answers[0]?.(true);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect([answers.length, ...both()]).toEqual([2, '/form', 'form']);
+    answers[1]?.(false);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect([answers.length, ...both()]).toEqual([2, '/form', 'form']);
+    // In a browser `go(0)` loads the page again.
+    expect(move).not.toHaveBeenCalledWith(0);
+  });
+  it('a move, or stop(), on the way back to the page ends that way', async () => {
+    for (const end of ['go', 'stop'] as const) {
+      const { history, router, form, both } = blocked();
+      router.back();
+      await vi.advanceTimersByTimeAsync(5);
+      const move = vi.spyOn(history, 'move');
+      form.dirty = false;
+      if (end === 'go') router.go('/other');
+      else router.stop();
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(move).not.toHaveBeenCalled();
+      if (end === 'go') expect(both()).toEqual(['/other', 'other']);
+    }
+  });
+  it('stop() ends an open question', async () => {
+    const history = memory('/');
+    const router = createRouter({ history, routes });
+    const answer = later<boolean>();
+    router.block(
+      () => true,
+      () => answer.promise,
+    );
+    router.go('/form');
+    router.stop();
+    answer.done(true);
+    await settle();
+    expect([history.get(), views(router.state)]).toEqual(['/', 'home']);
+  });
+});
+
 it('page, data and address agree after any mix of moves', async () => {
   let seed = 7;
   const next = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
   const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
   for (let round = 0; round < 300; round++) {
-    const history = memory('/');
+    const kind = round % 5;
+    let losing = false;
+    const place = kind > 2 ? tab({ lost: () => losing && next(3) === 0 }) : undefined;
+    const history = place ? hash() : kind ? late('/', kind === 1) : memory('/');
     const router = createRouter({
       history,
       pending: 'wait',
@@ -631,6 +1092,24 @@ it('page, data and address agree after any mix of moves', async () => {
         }),
       ],
     });
+    const agree = (where: string) => {
+      const { status, location, matches, params, found } = router.state;
+      expect(status, where).toBe('idle');
+      expect(location.href, where).toBe(history.get());
+      expect(vi.getTimerCount(), where).toBe(0);
+      if (place) expect(place.go).not.toHaveBeenCalledWith(0);
+      expect(location.pathname).not.toMatch(/o\/3$/);
+      if (params.shop === undefined) expect(matches.map((m) => m.view)).toEqual(['home']);
+      else if (params.shop === '3') expect(matches.map((m) => m.view)).toEqual(['failed']);
+      else {
+        const wanted = [
+          params.shop,
+          ...(params.id ? [params.id === '2' ? undefined : `${params.shop}/${params.id}`] : []),
+        ];
+        expect(matches.map((m) => m.data)).toEqual(wanted);
+        expect(found).toBe(params.id !== '2');
+      }
+    };
     let unsaved = false;
     const unblock = router.block(
       () => unsaved,
@@ -641,33 +1120,317 @@ it('page, data and address agree after any mix of moves', async () => {
     );
     for (let step = 0; step < 12; step++) {
       const [shop, id] = [next(4), next(4)];
-      const what = next(7);
-      unsaved = next(4) === 0;
-      if (what === 0) router.go('/');
-      else if (what === 1) router.go('/s/:shop', { params: { shop } });
-      else if (what === 2) router.go('/s/:shop/o/:id', { params: { shop, id }, replace: next(2) === 0 });
-      else if (what === 3) router.back();
-      else if (what === 4) history.move(1);
-      else if (what === 5) router.reload();
-      else void router.preload('/s/:shop/o/:id', { params: { shop, id } });
+      unsaved = next(3) === 0;
+      for (let at = 0; at <= next(2); at++) {
+        const what = next(place ? 9 : 7);
+        losing = kind === 4;
+        if (what === 0) router.go('/');
+        else if (what === 1) router.go('/s/:shop', { params: { shop } });
+        else if (what === 2) router.go('/s/:shop/o/:id', { params: { shop, id }, replace: next(2) === 0 });
+        else if (what === 3) router.back();
+        else if (what === 4) history.move(1);
+        else if (what === 5) router.reload();
+        else if (what === 6) void router.preload('/s/:shop/o/:id', { params: { shop, id } });
+        else place?.[what === 7 ? 'replace' : 'add'](`#/s/${shop}${next(2) ? '#x' : ''}`);
+      }
       await vi.advanceTimersByTimeAsync(next(60));
+      if (next(3)) continue;
+      // Nothing loads any more, and every question is answered.
+      await vi.advanceTimersByTimeAsync(12_000);
+      agree(`round ${round}, step ${step}`);
     }
     unblock();
-    await vi.advanceTimersByTimeAsync(2000);
-    const { status, location, matches, params, found } = router.state;
-    expect(status).toBe('idle');
-    expect(location.href, `round ${round}`).toBe(history.get());
-    expect(location.pathname).not.toMatch(/o\/3$/);
-    if (params.shop === undefined) expect(matches.map((m) => m.view)).toEqual(['home']);
-    else if (params.shop === '3') expect(matches.map((m) => m.view)).toEqual(['failed']);
-    else {
-      const wanted = [
-        params.shop,
-        ...(params.id ? [params.id === '2' ? undefined : `${params.shop}/${params.id}`] : []),
-      ];
-      expect(matches.map((m) => m.data)).toEqual(wanted);
-      expect(found).toBe(params.id !== '2');
-    }
+    await vi.advanceTimersByTimeAsync(12_000);
+    agree(`round ${round}`);
     router.stop();
   }
+});
+
+it('two routes with the same path do not share what was preloaded', async () => {
+  const router = open(
+    [
+      route('/', { view: 'home', load: async () => 'home' }),
+      route('/', {
+        view: 'shell',
+        load: async () => 'shell',
+        children: [route('/a', { view: 'a', load: async ({ parent }) => `a in ${await parent}` })],
+      }),
+      route('/x', { view: 'x' }),
+    ],
+    '/x',
+  );
+  const data = async () => (await router.ready()).matches.map((m) => m.data);
+  await router.preload('/');
+  router.go('/a');
+  expect(await data()).toEqual(['shell', 'a in shell']);
+  router.go('/');
+  expect(await data()).toEqual(['home']);
+  router.reload();
+  await router.preload('/a');
+  router.go('/a');
+  expect(await data()).toEqual(['shell', 'a in shell']);
+});
+
+it('the same path with the same values, in another route, loads', async () => {
+  const router = open(
+    [
+      route('/', { load: () => 'one', children: [route('/a')] }),
+      route('/', { load: () => 'two', children: [route('/b')] }),
+    ],
+    '/a',
+  );
+  await router.ready();
+  router.go('/b');
+  expect((await router.ready()).matches[0]?.data).toBe('two');
+});
+
+it('the parents that stay do so while a child is asked about', async () => {
+  const wait = () => new Promise<void>((done) => setTimeout(done, 800));
+  const router = open(
+    [
+      route('/', {
+        view: 'shell',
+        children: [route('/', { view: 'home' }), route('/a', { view: 'a', before: wait, pending: 'own' })],
+      }),
+    ],
+    '/',
+    { pending: 'wait', error: 'failed' },
+  );
+  const [shell] = router.state.matches;
+  router.go('/a');
+  await vi.advanceTimersByTimeAsync(600);
+  expect(views(router.state)).toBe('shell>own');
+  expect(router.state.matches[0]).toBe(shell);
+  // What to show when drawing the pending view fails.
+  expect(router.state.matches[1]).toMatchObject({ status: 'pending', errorView: 'failed' });
+  await vi.advanceTimersByTimeAsync(600);
+  expect(views(router.state)).toBe('shell>a');
+});
+
+it('preload does not take a page that failed for one that is there', async () => {
+  let works = false;
+  const load = vi.fn(async () => {
+    if (!works) throw new Error('down');
+    return 'tea';
+  });
+  const router = open([route('/', { load, error: 'failed' }), route('/x')]);
+  await router.ready();
+  works = true;
+  await router.preload('/');
+  expect(load).toHaveBeenCalledTimes(2);
+});
+
+it('an error view that a parent brings later is inherited, and the route its own goes first', async () => {
+  const fails = () => Promise.reject(new Error('down'));
+  const router = open(
+    [
+      route('/p', {
+        lazy: async () => ({ view: 'p', error: 'from the file' }),
+        children: [route('/c', { load: fails }), route('/d', { load: fails, error: 'own' })],
+      }),
+      route('/q', { load: fails, error: 'own', lazy: async () => ({ error: 'from the file' }) }),
+      route('/r', { lazy: async () => ({ load: fails, error: 'from the file' }) }),
+      route('/s', { view: 's', lazy: async () => ({ error: 'from the file' }) }),
+    ],
+    '/p/c',
+    { error: 'last' },
+  );
+  const seen = async () => views(await router.ready());
+  expect(await seen()).toBe('p>from the file');
+  router.go('/p/d');
+  expect(await seen()).toBe('p>own');
+  router.go('/q');
+  expect(await seen()).toBe('own');
+  router.go('/r');
+  expect(await seen()).toBe('from the file');
+  router.go('/s');
+  expect((await router.ready()).matches[0]?.errorView).toBe('from the file');
+});
+
+it('query values that are not plain JSON are an error that names the route', async () => {
+  for (const value of [new Set(['a']), new Map(), 1n]) {
+    const router = open([route('/tags', { search: () => ({ tags: value }), error: 'failed' })], '/tags');
+    expect(views(router.state)).toBe('failed');
+    expect(String(router.state.matches[0]?.error)).toContain('"tags" of "/tags" must be plain JSON');
+    // The error view gets what can be compared.
+    expect([router.state.search, router.state.matches[0]?.search]).toEqual([{}, {}]);
+  }
+  const load = vi.fn();
+  const day = route('/', { search: (q) => ({ day: new Date(q.get('day') ?? 0) }), load });
+  const router = open([day], '/?day=2026-01-01');
+  await router.ready();
+  router.visit('/?day=2026-01-02');
+  await router.ready();
+  expect(load).toHaveBeenCalledTimes(2);
+});
+
+it('a title that throws shows the error view, with and without something to load', async () => {
+  const title = () => {
+    throw new Error('no title');
+  };
+  for (const load of [undefined, async () => 1]) {
+    const history = memory('/');
+    const router = open([route('/', { view: 'home' }), route('/a', { view: 'a', title, load, error: 'failed' })], '/', {
+      history,
+    });
+    router.go('/a');
+    const state = await router.ready();
+    expect([views(state), state.location.href, history.get()]).toEqual(['failed', '/a', '/a']);
+  }
+});
+
+it('a preload that fails after its page opened is tried once more', async () => {
+  const answers = [later(), later()];
+  let n = 0;
+  const load = vi.fn(() => (answers[n++] as (typeof answers)[0]).promise);
+  const router = open([route('/', {}), route('/a', { view: 'a', load, error: 'failed' })]);
+  void router.preload('/a');
+  await settle();
+  router.go('/a');
+  await settle();
+  answers[0]?.fail(new Error('net'));
+  await settle();
+  expect(load).toHaveBeenCalledTimes(2);
+  answers[1]?.done('tea');
+  const state = await router.ready();
+  expect([views(state), state.matches[0]?.data]).toEqual(['a', 'tea']);
+});
+
+it('a preload that fails after the person moved on is not tried again', async () => {
+  const answer = later();
+  const load = vi.fn(() => answer.promise);
+  const router = open([route('/', { view: 'home' }), route('/a', { load })]);
+  void router.preload('/a');
+  await settle();
+  router.go('/a');
+  await settle();
+  router.go('/');
+  answer.fail(new Error('net'));
+  await settle();
+  expect(load).toHaveBeenCalledOnce();
+});
+
+it('a guard that moves on from a listener does so once', async () => {
+  for (const load of [undefined, async () => 1]) {
+    const report = vi.fn();
+    vi.stubGlobal('reportError', report);
+    let user = true;
+    const router = open(
+      [
+        route('/in', { view: 'in', load }),
+        route('/', { view: 'home' }),
+        route('/slow', { load: () => new Promise(() => {}) }),
+      ],
+      '/',
+    );
+    let news = 0;
+    router.subscribe((state) => {
+      news++;
+      if (!user && state.location.pathname !== '/in') router.go('/in');
+    });
+    // One after it, that does not hear of what is over by then.
+    router.subscribe(() => {});
+    user = false;
+    router.go('/slow');
+    expect(views(await router.ready())).toBe('in');
+    expect([report.mock.calls.length, news]).toEqual([0, 2]);
+    // What a listener did changes nothing for a later move.
+    user = true;
+    router.go('/slow');
+    news = 0;
+    router.go('/');
+    expect([views(router.state), news]).toEqual(['home', 2]);
+  }
+});
+
+it('the notFound page has a title', async () => {
+  const router = open(
+    [
+      route('/', { title: 'Shop' }),
+      route('/a', {
+        title: 'A',
+        load: () => {
+          throw notFound();
+        },
+      }),
+    ],
+    '/nope',
+    { notFound: { view: 'none', title: 'Not here' } },
+  );
+  expect(router.state.title).toBe('Not here');
+  router.go('/');
+  expect(router.state.title).toBe('Shop');
+  router.go('/a');
+  expect((await router.ready()).title).toBe('Not here');
+});
+
+it('a move that was cancelled does nothing more', async () => {
+  // A listener that moves on as soon as it hears of the move.
+  const load = vi.fn();
+  const router = open([route('/', { view: 'home' }), route('/a', { load }), route('/b', { view: 'b' })]);
+  const stop = router.subscribe(({ status }) => {
+    if (status !== 'loading') return;
+    stop();
+    router.go('/b');
+  });
+  router.go('/a');
+  await vi.advanceTimersByTimeAsync(1000);
+  expect([load.mock.calls.length, views(router.state)]).toEqual([0, 'b']);
+
+  // Nor does the next question.
+  const first = later<void>();
+  const second = vi.fn();
+  const asked = open([
+    route('/', { view: 'home' }),
+    route('/p', { before: () => first.promise, children: [route('/c', { before: second })] }),
+    route('/b', { view: 'b' }),
+  ]);
+  asked.go('/p/c');
+  asked.go('/b');
+  first.done();
+  await settle();
+  expect(second).not.toHaveBeenCalled();
+});
+
+it('a page with nothing to load, left as soon as it is asked for, does not show after all', async () => {
+  const history = memory('/');
+  const router = open(
+    [route('/', { view: 'home' }), route('/slow', { load: () => new Promise(() => {}) }), route('/a'), route('/b')],
+    '/',
+    { history },
+  );
+  router.go('/slow');
+  const stop = router.subscribe(() => {
+    stop();
+    router.go('/b');
+  });
+  router.go('/a');
+  await settle();
+  expect([router.state.location.pathname, history.get(), history.position()]).toEqual(['/b', '/b', 1]);
+});
+
+it('a load that was cancelled is not reported as an error', async () => {
+  const report = vi.fn();
+  vi.stubGlobal('reportError', report);
+  const answer = later();
+  const router = open([route('/', { view: 'home' }), route('/a', { load: () => answer.promise })]);
+  router.go('/a');
+  await settle();
+  router.go('/');
+  answer.fail(new Error('aborted'));
+  await settle();
+  expect(report).not.toHaveBeenCalled();
+});
+
+it('an address that did not change place is not a move of ours', () => {
+  const history = memory('/');
+  const move = vi.spyOn(history, 'move');
+  let changed = (_?: boolean) => {};
+  const listen = history.listen;
+  history.listen = (tell) => listen((changed = tell));
+  const router = open([route('/', { view: 'home' })], '/', { history });
+  router.block(() => true);
+  // Firefox says so when a link to the same `#section` is used again. `history.go(0)` would reload the page.
+  changed();
+  expect(move).not.toHaveBeenCalled();
 });

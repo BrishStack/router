@@ -1,5 +1,6 @@
 {
   "extends": "./tsconfig.base.json",
   "compilerOptions": { "rootDir": ".", "noEmit": true, "types": ["node"] },
-  "include": ["src", "test"]
+  "include": ["src", "test"],
+  "exclude": ["test/registered.tsx"]
 }
