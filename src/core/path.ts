@@ -1,5 +1,7 @@
 import type { AnyRoute, RouteOptions } from './types.js';
 
+export type Options = RouteOptions<string, object, unknown, readonly AnyRoute[]>;
+
 export type Params = Readonly<Record<string, string>>;
 export const fail = (message: string): never => {
   throw new Error(`@brishstack/router: ${message}`);
@@ -16,7 +18,7 @@ const RANK = { text: 0, param: 2, rest: 3 };
 /** Between fixed text and a param: `/files` is a better match than `/files/*path`. */
 const END = 1;
 
-const optionsOf = (route: AnyRoute) => route.options as RouteOptions<unknown, readonly AnyRoute[]>;
+export const optionsOf = (route: AnyRoute) => route.options as Options;
 
 export function parsePath(path: string): Part[] {
   if (!path.startsWith('/')) fail(`the path "${path}" must start with a "/".`);

@@ -11,13 +11,55 @@ type AllParams<Path extends string> = Path extends `${infer Part}/${infer Rest}`
 /** The params in a path: `/orders/:id` has `{ id: string }`. */
 export type ParamsOf<Path extends string> = Flat<AllParams<Path>>;
 
-export interface RouteOptions<Search, Children extends readonly AnyRoute[]> {
+/** What `before` and `load` get to work with. */
+export interface Context<Path extends string, Search> {
+  /** The params of this route, and those of its parents, which TypeScript cannot know here. */
+  params: ParamsOf<Path> & { readonly [name: string]: string | undefined };
+  search: Search;
+  location: Location;
+  /** Ends when someone moves on before this is done: give it to `fetch`. */
+  signal: AbortSignal;
+}
+export interface LoadContext<Path extends string = string, Search = unknown> extends Context<Path, Search> {
+  /** What the parent route loads. Waiting for it makes this route start later. */
+  parent: Promise<unknown>;
+}
+
+/** What a route can bring later, in a file of its own. */
+export interface LazyOptions<Path extends string = string, Search = unknown, Data = unknown> {
   /** What to show. The core never looks inside: an adapter, or your own code, draws it. */
   view?: unknown;
+  /** Gets what the view needs, before it shows. */
+  load?: ((context: LoadContext<Path, Search>) => Data | Promise<Data>) | undefined;
+  /** The title of the page. That of the innermost route counts. */
+  title?: string | ((data: Data) => string) | undefined;
+  /** In place of the view when something failed. By default the parent's. */
+  error?: unknown;
+}
+
+export interface RouteOptions<Path extends string, Search, Data, Children extends readonly AnyRoute[]>
+  extends LazyOptions<Path, Search, Data> {
   /** Turns the query text into values: `(q) => ({ page: Number(q.get('page') ?? 1) })`. */
   search?: ((query: URLSearchParams) => Search) | undefined;
+  /** Runs on every move to this route or into it, before anything loads: `throw redirect('/sign-in')`. */
+  before?: ((context: Context<Path, Search>) => unknown) | undefined;
+  /** The options that are not needed to find the route: `() => import('./orders.js')`. */
+  lazy?: (() => Promise<LazyOptions>) | undefined;
+  /** In place of the view while it takes long. By default the parent's. */
+  pending?: unknown;
   /** Routes inside this one. Their paths go on from this path. */
   children?: Children | undefined;
+}
+
+export interface Location {
+  /** Without `base`. */
+  readonly pathname: string;
+  /** `?page=2`, or empty. */
+  readonly search: string;
+  /** `#top`, or empty. */
+  readonly hash: string;
+  /** The whole address, with `base`. */
+  readonly href: string;
 }
 
 export interface Route<
@@ -26,10 +68,13 @@ export interface Route<
   Children extends readonly AnyRoute[] = readonly AnyRoute[],
 > {
   readonly path: Path;
-  readonly options: RouteOptions<Search, Children>;
+  readonly options: object;
   /** Always there, also when `options` has none: it tells a `Route` from an `AnyRoute`. */
   readonly children: Children;
+  /** For TypeScript only: the query values. */
+  readonly values?: Search;
 }
+
 /**
  * Any route. It says no more than this on purpose: `route()` is called where a list of these is expected,
  * and TypeScript would take the search values and children from here instead of from the call.

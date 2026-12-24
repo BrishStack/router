@@ -19,7 +19,7 @@ const areas = Array.from({ length: 10 }, (_, a) => {
       paths.push([`${list}/:id/page${p}/:tab?`, "params: { shop: 1, id: 'x' }, search: { page: 2 }"]);
       return `route('/:id/page${p}/:tab?', { view: 1 })`;
     });
-    return `route('/list${l}', { search: (q) => ({ page: Number(q.get('page')) }), children: [${pages}] })`;
+    return `route('/list${l}', { search: (q) => ({ page: Number(q.get('page')) }), load: ({ search }) => ({ name: String(search.page) }), title: (list) => list.name, children: [${pages}] })`;
   });
   return `route('/area${a}/:shop', { children: [${lists}] })`;
 });

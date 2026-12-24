@@ -35,7 +35,19 @@ route('/orders', { view: Orders, children: [route('/', { view: AllOrders }), rou
 route('/orders', { search: (q) => ({ page: Number(q.get('page') ?? 1) }) });
 ```
 
-The text comes from the address bar, so anyone can change it: check it there.
+The text comes from the address bar, so anyone can change it: check it there. When `search` throws, the route shows its `error` view.
+
+## Options of a route
+
+| Option | Does |
+| --- | --- |
+| `view` | what to show |
+| `search` | turns the query text into values |
+| `before`, `load`, `lazy`, `pending`, `error` | [loading data](loading.md) |
+| `title` | the title of the page: a text, or a function of what `load` gave. That of the innermost route is `state.title` |
+| `children` | the routes inside it |
+
+Write `search`, then `load`, then `title`: TypeScript reads them in that order.
 
 ## Options of the router
 
@@ -43,5 +55,7 @@ The text comes from the address bar, so anyone can change it: check it there.
 | --- | --- | --- |
 | `routes` | the routes | |
 | `base` | where the app is on its site, such as `/app` | the top |
-| `notFound` | `{ view }` for an address that no route has | nothing |
+| `notFound` | `{ view }` for an address that no route has, and after `throw notFound()` | nothing |
+| `pending`, `error` | these views for routes that have none | nothing |
+| `pendingAfter` | how long the old page stays before `pending` shows, in milliseconds | 500 |
 | `history` | where addresses are kept, [see here](moving.md#kinds-of-address) | `browser()` |

@@ -5,23 +5,47 @@ export interface History {
   get(): string;
   set(address: string, replace: boolean): void;
   move(steps: number): void;
+  /** The place of this address among those of this visit. It tells Back from Forward. */
+  position(): number;
   /** Runs when the address changed in another way than `set()`, such as the Back button. Returns a stop function. */
   listen(changed: () => void): () => void;
   /** What a link needs in `href` to get to an address. */
   href(address: string): string;
+  /** Has the browser ask before the tab closes, while `when()` is true. Returns a stop function. */
+  guard?(when: () => boolean): () => void;
 }
 
+const KEY = 'bs-router';
+
 function inBrowser(get: () => string, href: (address: string) => string): History {
+  let last = 0;
+  const write = (method: 'pushState' | 'replaceState', position: number, state: object | null, address?: string) => {
+    window.history[method]({ ...state, [KEY]: position }, '', address);
+    last = position;
+  };
+  const position = () => {
+    const known: unknown = window.history.state?.[KEY];
+    // An entry of someone else, such as an address typed after the `#`, comes after the last one.
+    if (typeof known !== 'number') write('replaceState', last + 1, window.history.state);
+    else last = known;
+    return last;
+  };
   return {
     get,
     href,
+    position,
     set(address, replace) {
-      window.history[replace ? 'replaceState' : 'pushState'](null, '', href(address));
+      write(replace ? 'replaceState' : 'pushState', position() + (replace ? 0 : 1), null, href(address));
     },
     move: (steps) => window.history.go(steps),
     listen(changed) {
       window.addEventListener('popstate', changed);
       return () => window.removeEventListener('popstate', changed);
+    },
+    guard(when) {
+      const ask = (event: Event) => when() && event.preventDefault();
+      window.addEventListener('beforeunload', ask);
+      return () => window.removeEventListener('beforeunload', ask);
     },
   };
 }
@@ -52,9 +76,10 @@ export function memory(start = '/'): History {
   return {
     get: () => entries[at] as string,
     href: (address) => address,
+    position: () => at,
     set(address, replace) {
-      if (!replace) at++;
-      entries.splice(at, entries.length, address);
+      if (replace) entries[at] = address;
+      else entries.splice(++at, entries.length, address);
     },
     move(steps) {
       if (!entries[at + steps]) return;

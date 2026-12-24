@@ -4,7 +4,7 @@ A typed router with a core that works in any framework, or none.
 
 ## Status
 
-Under construction, and **not released**. Ready: matching, typed paths, query values and history. Next: loading data, then the BrishStack components.
+Under construction, and **not released**. Ready: the core, with matching, typed paths, query values, history and loading. Next: the BrishStack components.
 
 ## Which import
 
@@ -38,6 +38,7 @@ router.go('/orders/:id', { params: { id: 42 } }); // a wrong path or param is a 
 
 - [Routes and paths](docs/routes.md)
 - [Moving and addresses](docs/moving.md)
+- [Loading data](docs/loading.md)
 
 ## Licence
 
