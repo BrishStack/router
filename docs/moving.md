@@ -20,7 +20,7 @@ router.visit(next ?? '/');
 | `ready()` | a promise of the state, once nothing is loading |
 | `block(when, ask)` | keeps people on a page, [see below](#unsaved-work) |
 | `listen(element)` | has ordinary links open their pages, [see below](#ordinary-links) |
-| `state` | what is open: `status`, `location`, `matches`, `params`, `search`, `title` and `found`; `position`, its place in the history, and `fresh`, which is false after Back, Forward and a reload; `code` and `redirected`, [for a server](server.md#what-to-answer) |
+| `state` | what is open: `status`, `location`, `matches`, `params`, `search` and `title`; `position`, its place in the history, and `fresh`, which is false after Back, Forward and a reload; `code`, which is 200, 404 when the page is not there or 500 when a part of it failed; and `redirected`, [for a server](server.md#what-to-answer) |
 | `subscribe(fn)` | runs `fn` with the new state after each change; it returns a stop function |
 
 - Params are encoded for you. An empty one, `.` and `..` are refused: a browser would open another page.
@@ -33,7 +33,7 @@ router.visit(next ?? '/');
 const stop = router.listen(document.body);
 ```
 
-A plain click on an `<a href>` inside the element now opens the page without a page load. In BrishStack, [`Link`](pages.md#link) does this by itself; `listen` is for links in other markup, such as a text from an editor.
+A plain click on an `<a href>` inside the element now opens the page without a page load. In BrishStack, [`Link`](pages.md#link) does this by itself; `listen` is for links in other markup, such as a text from an editor, and for [a plain page or another framework](any-framework.md).
 
 The browser keeps every other click: with Ctrl, Shift, Alt, Cmd or the middle button; on a link with `target` or `download`, to another site, outside `base`, or to an address that no route has; and one that your own code stopped with `preventDefault()` or `stopPropagation()`. It listens on the window, so handlers on the page go first. It leaves links in text that is being edited alone. It also keeps links to a `#section` of the same page, because it scrolls there by itself.
 
@@ -50,11 +50,13 @@ const unblock = router.block(
 );
 ```
 
-While the first function says true, every move to another page asks the second one, Back included. It gives true to leave, or a promise of it. Without a second function people stay. A change of only the query or the hash does not ask.
+While the first function says true, every move to another page asks the second one, Back included. It gives true to leave, or a promise of it. Without a second function people stay. A change of only the query or the hash does not ask, and neither does going from one address that no route has to another.
 
-The question can be asked again while it is still open, for example when someone presses Back twice. Then only the last answer counts, so close the first dialog, or give the same promise for both. `router.stop()` ends an open question.
+It asks when a move begins. What someone types while the next page loads is not asked about, so disable the form while `status` is `loading`.
 
-After Back, the router first returns to the page and then asks. In rare cases the browser cannot find that place again, such as after a `location.replace()` of your own. Then the question comes after 5 seconds, and the page gets a new place in the history.
+The question can be asked again while it is still open, for example when someone presses Back twice, and a change of the query ends it. Then only the last answer counts, so close the first dialog, or give the same promise for both. `router.stop()` ends an open question.
+
+After Back, the router first returns to the page and then asks. A `go()` in that moment waits for it. In rare cases the browser cannot find that place again, such as after a reload and then a `location.replace()` of your own. Then the question comes after 5 seconds, and the page gets a new place in the history. When the form is saved during those seconds, the router does not ask, and goes on to where Back wanted to go.
 
 When the tab closes or the page reloads, the browser asks with its own words. No site can change those, and some browsers only ask after the page was used.
 

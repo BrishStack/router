@@ -5,13 +5,15 @@ A server can send the page complete, with its data. It shows before any script r
 The same routes work on both sides. A server only gives them the address, and sends what comes out:
 
 ```ts
-import { createRouter, memory, pageData, route } from '@brishstack/router/core';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { createRouter, type History, memory, pageData, route } from '@brishstack/router/core';
 
-const makeRouter = (options) => createRouter({ ...options, routes: [route('/orders/:id', { view: Order, load: getOrder })] });
+const makeRouter = (options: { history?: History; data?: unknown }) =>
+  createRouter({ ...options, routes: [route('/orders/:id', { view: Order, load: getOrder })] });
 
-async function answer(request, response) {
+async function answer(request: IncomingMessage, response: ServerResponse) {
   // Programs can send anything here, such as `*` or `http://host/path`.
-  if (!request.url.startsWith('/')) return response.writeHead(400).end();
+  if (!request.url?.startsWith('/')) return response.writeHead(400).end();
   try {
     const router = makeRouter({ history: memory(request.url) });
     response.on('close', router.stop);

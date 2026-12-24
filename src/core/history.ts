@@ -29,17 +29,23 @@ export function on(name: string, run: (event: Event) => void): () => void {
 function inBrowser(get: () => string, href: (address: string) => string): History {
   let last = 0;
   let lastAddress: string | undefined;
-  const known = (): unknown => window.history.state?.[KEY];
-  const write = (method: 'pushState' | 'replaceState', position: number, state: object | null, address?: string) => {
-    window.history[method]({ ...state, [KEY]: position }, '', address);
+  /** How much longer the history is than the number of its last entry, once one was added. */
+  let ahead: number | undefined;
+  const known = (): number | undefined => window.history.state?.[KEY];
+  const write = (replace: boolean, position: number, state: object | null, address?: string) => {
+    window.history[replace ? 'replaceState' : 'pushState']({ ...state, [KEY]: position }, '', address);
     last = position;
+    if (!replace) ahead = window.history.length - last;
   };
   const position = () => {
     const place = known();
     // An entry of someone else, such as an address typed after the `#`, comes after the last one.
-    // Firefox clears the state when a link to the same `#section` is used again: that is no new entry.
-    if (typeof place !== 'number') write('replaceState', get() === lastAddress ? last : last + 1, window.history.state);
-    else last = place;
+    // Firefox clears the state when a link to the same `#section` is used again: that is no new entry. And one that
+    // did not make the history longer took the place of the last, as `location.replace()` does.
+    if (place === undefined) {
+      const same = get() === lastAddress || (window.history.length < 50 && window.history.length - last === ahead);
+      write(true, last + (same ? 0 : 1), window.history.state);
+    } else last = place;
     lastAddress = get();
     return last;
   };
@@ -48,11 +54,11 @@ function inBrowser(get: () => string, href: (address: string) => string): Histor
     href,
     position,
     set(address, replace) {
-      write(replace ? 'replaceState' : 'pushState', position() + (replace ? 0 : 1), null, href(address));
+      write(replace, position() + (replace ? 0 : 1), null, href(address));
       lastAddress = get();
     },
     move: (steps) => window.history.go(steps),
-    listen: (changed) => on('popstate', () => changed(typeof known() !== 'number')),
+    listen: (changed) => on('popstate', () => changed(known() === undefined)),
     guard: (when) => on('beforeunload', (event) => when() && event.preventDefault()),
   };
 }

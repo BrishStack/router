@@ -7,7 +7,7 @@ const open = <const R extends readonly AnyRoute[]>(routes: R, address = '/', bas
 /** The views that show, outermost first, and the params. */
 const at = (routes: readonly AnyRoute[], address: string) => {
   const { state } = open(routes, address);
-  return state.found ? [state.matches.map((m) => m.view).join('>'), { ...state.params }] : 'not found';
+  return state.code === 200 ? [state.matches.map((m) => m.view).join('>'), { ...state.params }] : 'not found';
 };
 
 describe('matching', () => {
@@ -75,7 +75,7 @@ describe('matching', () => {
   });
   it('shows the notFound view', () => {
     const router = createRouter({ routes: [route('/')], notFound: { view: 'missing' }, history: memory('/x') });
-    expect(router.state.found).toBe(false);
+    expect(router.state.code).toBe(404);
     expect(router.state.matches.map((m) => m.view)).toEqual(['missing']);
   });
 });
@@ -246,8 +246,8 @@ describe('base', () => {
     expect(() => router.visit('/a/7')).toThrow('not an address in this app');
   });
   it('/application is not inside /app', () => {
-    expect(open(routes, '/application', '/app').state.found).toBe(false);
-    expect(open(routes, '/app', '/app').state.found).toBe(true);
+    expect(open(routes, '/application', '/app').state.code).toBe(404);
+    expect(open(routes, '/app', '/app').state.code).toBe(200);
   });
 });
 

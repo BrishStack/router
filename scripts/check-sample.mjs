@@ -1,8 +1,9 @@
 #!/usr/bin/env node
-// The sample shop in real browsers: what its server sends with JavaScript off, and that a browser takes the
-// page over without asking for the same data again.
+// Both samples in real browsers. The shop: what its server sends with JavaScript off, and that a browser takes the
+// page over without asking for the same data again. The plain page: that it works from the build as it is. Each page
+// of both with axe, light and dark, and the shop from start to end with only the keyboard.
 //
-//   npm run check:sample               all three browsers, one after another
+//   npm run build && npm run check:sample   all three browsers, one after another
 //   npm run check:sample -- chromium   one of them
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -12,14 +13,75 @@ import { fileURLToPath } from 'node:url';
 import axe from 'axe-core';
 import { chromium, firefox, webkit } from 'playwright';
 
-const server = spawn(process.execPath, [fileURLToPath(new URL('../examples/shop/server.mjs', import.meta.url))], {
-  env: { ...process.env, PORT: '0' },
-  stdio: ['ignore', 'pipe', 'inherit'],
-});
-const stopped = once(server, 'exit').then(() => Promise.reject(new Error('the sample server stopped')));
-stopped.catch(() => {});
+const servers = [];
+/** Starts the server of a sample. Its address. */
+async function serve(sample) {
+  const server = spawn(
+    process.execPath,
+    [fileURLToPath(new URL(`../examples/${sample}/server.mjs`, import.meta.url))],
+    {
+      env: { ...process.env, PORT: '0' },
+      stdio: ['ignore', 'pipe', 'inherit'],
+    },
+  );
+  servers.push(server);
+  const stopped = once(server, 'exit').then(() => Promise.reject(new Error(`the server of ${sample} stopped`)));
+  stopped.catch(() => {});
+  let url;
+  while (!url) url = /http:\S+\d/.exec((await Promise.race([once(server.stdout, 'data'), stopped]))[0])?.[0];
+  return url;
+}
 
-const checks = {
+/** Runs axe on what shows, once its `<h1>` is the one that is wanted. */
+async function accessible(page, heading, where) {
+  await page.waitForSelector(`main h1:text-is("${heading}")`);
+  await page.evaluate(axe.source);
+  const { violations } = await page.evaluate(() => axe.run());
+  const found = violations.map(({ id, nodes }) => `${id}: ${nodes.map(({ html }) => html).join(' ')}`);
+  assert.deepEqual(found, [], where);
+}
+/** The page in light and in dark. */
+const themes = async (browser, url, check) => {
+  for (const colorScheme of ['light', 'dark']) {
+    const context = await browser.newContext({ baseURL: url, colorScheme });
+    await check(await context.newPage(), colorScheme);
+    await context.close();
+  }
+};
+/** The keyboard, and nothing else. */
+const keys = (page, browserName) => {
+  // Safari on a Mac steps over links without Alt.
+  const tab = browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab';
+  const focused = () =>
+    page.evaluate(() => {
+      const element = document.activeElement;
+      return (element.labels?.[0] ?? element).textContent.trim();
+    });
+  return {
+    focused,
+    press: (key) => page.keyboard.press(key),
+    type: (text) => page.keyboard.type(text),
+    /** Goes on, or back, until this has the focus, and sees that the focus shows. */
+    async to(name, back = false) {
+      const passed = [];
+      while ((await focused()) !== name) {
+        assert.ok(passed.length < 40, `the keyboard does not get to "${name}", only to ${passed.join(', ')}`);
+        await page.keyboard.press(back ? `Shift+${tab}` : tab);
+        passed.push(await focused());
+      }
+      assert.notEqual(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle), 'none', name);
+    },
+    /** The page is there, and its heading has the focus. */
+    async at(heading) {
+      await page.waitForFunction(
+        (text) => document.activeElement.matches('h1') && document.activeElement.textContent === text,
+        heading,
+      );
+    },
+  };
+};
+
+const shop = {
   async 'with JavaScript off the whole page is there'({ browser, url }) {
     const context = await browser.newContext({ javaScriptEnabled: false, baseURL: url });
     const page = await context.newPage();
@@ -177,17 +239,201 @@ const checks = {
     await page.waitForSelector('h1:text("Offer of the day")');
     assert.deepEqual(asked, ['/api/offer']);
   },
+  async 'every page passes axe, light and dark'({ browser, url }) {
+    await themes(browser, url, async (page, theme) => {
+      const open = async (address, heading) => {
+        await page.goto(address);
+        await page.waitForSelector('#app:not(:has([data-hk]))');
+        await accessible(page, heading, `${address}, ${theme}`);
+      };
+      await open('/', 'Tea, and little else');
+      await open('/teas', 'Teas');
+      await open('/teas?page=9', 'Teas');
+      await open('/teas/sencha', 'Sencha');
+      await open('/about', 'About us');
+      for (const address of ['/teas/coffee', '/no/such/page', '/%zz']) await open(address, 'We do not have that');
+      // It fails every other time: once on the server and in the browser, and then not.
+      while ((await fetch(`${url}/offer`)).status !== 200);
+      await page.route('/api/offer', (route) => route.fulfill({ status: 500 }));
+      await open('/offer', 'That did not work');
+      await open('/offer', 'Offer of the day');
+      let go;
+      const held = new Promise((done) => (go = done));
+      await page.route('/api/teas?*', async (route) => {
+        await held;
+        await route.continue();
+      });
+      await page.click('header >> text=Teas');
+      await accessible(page, 'One moment…', `waiting, ${theme}`);
+      go();
+      await accessible(page, 'Teas', `/teas after waiting, ${theme}`);
+      await open('/account', 'Sign in');
+      await page.fill('#name', 'Mina');
+      await page.click('main button');
+      await accessible(page, 'Your orders', `/account, ${theme}`);
+      await page.click('text=Address');
+      await accessible(page, 'Your address', `/account/address, ${theme}`);
+    });
+  },
+  async 'from start to end with only the keyboard'({ page, browser }) {
+    const { to, at, press, type, focused } = keys(page, browser.browserType().name());
+    const asks = [];
+    page.on('dialog', (dialog) => {
+      asks.push(dialog.message());
+      void dialog.dismiss();
+    });
+    await page.goto('/');
+    await page.waitForSelector('#app:not(:has([data-hk]))');
+    await to('Skip to the page');
+    await press('Enter');
+    await to('See all teas');
+    await press('Enter');
+    await at('Teas');
+    // The filter: the list changes, and the focus stays.
+    await to('Kind');
+    await type('Gr');
+    await page.waitForSelector('[role=status] >> text=3 teas');
+    assert.equal(await focused(), 'Kind');
+    await to('Sencha');
+    await press('Enter');
+    await at('Sencha');
+    await to('Account', true);
+    await press('Enter');
+    await at('Sign in');
+    await to('Your name');
+    await type('Mina');
+    await press('Enter');
+    await at('Your orders');
+    await to('Address', true);
+    await press('Enter');
+    await at('Your address');
+    await to('Street and number');
+    await type('3 ');
+    const typed = await page.inputValue('#street');
+    // Leaving asks. After "no" the text is there, and the focus is where it was.
+    await to('Orders', true);
+    await press('Enter');
+    await page.waitForFunction(() => document.activeElement.textContent === 'Orders');
+    assert.deepEqual([asks, await page.inputValue('#street')], [['Leave without saving the address?'], typed]);
+    await to('Save');
+    await press('Enter');
+    await page.waitForSelector('text=Saved.');
+    await to('Sign out', true);
+    await press('Space');
+    await at('Tea, and little else');
+    assert.equal(asks.length, 1);
+  },
+};
+
+const plain = {
+  async 'links, data, title, focus and scroll, without loading the document again'({ page }) {
+    const now = () =>
+      page.evaluate(() => [
+        location.pathname,
+        document.title,
+        document.activeElement.textContent,
+        document.querySelector('nav [aria-current]')?.textContent,
+        window.scrollY,
+      ]);
+    const first = 'Walks from the station';
+    // Too low for all of it.
+    await page.setViewportSize({ width: 400, height: 400 });
+    await page.goto('/');
+    await page.evaluate(() => {
+      window.same = true;
+    });
+    await page.click('main a');
+    await page.waitForSelector('.cards');
+    assert.deepEqual(await now(), ['/walks', 'All walks', 'All walks', 'All walks', 0]);
+    await page.locator('text=The watchtower').scrollIntoViewIfNeeded();
+    const left = await page.evaluate(() => window.scrollY);
+    assert.ok(left > 0);
+    await page.click('text=The watchtower');
+    await page.waitForSelector('h1:text("The watchtower")');
+    assert.deepEqual(await now(), ['/walks/tower', 'The watchtower', 'The watchtower', undefined, 0]);
+    await page.goBack();
+    await page.waitForSelector('.cards');
+    await page.waitForFunction((y) => window.scrollY === y, left);
+    await page.goBack();
+    await page.waitForSelector('h1:text("Out of the train")');
+    assert.deepEqual(await now(), ['/', first, 'Out of the train, into the hills', first, 0]);
+    assert.equal(await page.evaluate(() => window.same), true);
+  },
+  async 'a failed load can be tried again, and says so'({ page }) {
+    await page.route('/api/weather', (route) => route.fulfill({ status: 500 }), { times: 1 });
+    await page.goto('/');
+    await page.click('text=Weather');
+    await page.waitForSelector('h1:text("That did not work")');
+    // The next one must be one that works.
+    while ((await page.request.get('/api/weather')).status() === 200);
+    await page.click('main button');
+    await page.waitForSelector('h1:text("Weather")');
+    const focus = () => page.evaluate(() => document.activeElement.textContent);
+    const said = (await page.textContent('[role=status]')).trim();
+    assert.deepEqual([await focus(), said], ['Weather', 'Weather']);
+  },
+  async 'only the last of many clicks counts'({ page, asked }) {
+    await page.goto('/');
+    await page.evaluate(() => {
+      for (const link of document.querySelectorAll('nav a')) link.click();
+      document.querySelector('nav a[href="/walks"]').click();
+    });
+    await page.waitForSelector('.cards');
+    await page.waitForTimeout(500);
+    assert.deepEqual([new URL(page.url()).pathname, await page.title()], ['/walks', 'All walks']);
+    assert.equal(asked.at(-1), '/api/walks');
+  },
+  async 'every page passes axe, light and dark'({ browser, url }) {
+    await themes(browser, url, async (page, theme) => {
+      const open = async (address, heading) => {
+        await page.goto(address);
+        await accessible(page, heading, `${address}, ${theme}`);
+      };
+      await open('/', 'Out of the train, into the hills');
+      await open('/walks', 'All walks');
+      await open('/walks/ridge', 'The ridge');
+      for (const address of ['/walks/none', '/no/such/page', '/%zz']) await open(address, 'There is no such page');
+      await page.route('/api/weather', (route) => route.fulfill({ status: 500 }), { times: 1 });
+      await open('/weather', 'That did not work');
+      await page.route('/api/weather', (route) => route.fulfill({ json: { text: 'Dry.' } }));
+      await open('/weather', 'Weather');
+      await page.route('/api/walks', () => {});
+      await open('/walks', 'One moment…');
+    });
+  },
+  async 'its server sends no file from outside'({ url }) {
+    const { port } = new URL(url);
+    const folder = '/node_modules/@brishstack/router/dist';
+    for (const path of [
+      `${folder}/../package.json`,
+      `${folder}/..%2fpackage.json`,
+      '/../../package.json',
+      '/server.mjs',
+    ]) {
+      const [answer] = await once(request({ port, path }).end(), 'response');
+      let body = '';
+      for await (const chunk of answer) body += chunk;
+      assert.doesNotMatch(body, /devDependencies|createServer/, path);
+    }
+  },
 };
 
 try {
-  let url;
-  while (!url) url = /http:\S+\d/.exec((await Promise.race([once(server.stdout, 'data'), stopped]))[0])?.[0];
+  const samples = [
+    ['shop', await serve('shop'), shop],
+    ['plain', await serve('plain'), plain],
+  ];
   const wanted = process.argv.slice(2);
+  const known = [chromium, firefox, webkit].map((type) => type.name());
+  for (const name of wanted) assert(known.includes(name), `there is no browser "${name}", only ${known.join(', ')}`);
   for (const type of [chromium, firefox, webkit]) {
     const name = type.name();
     if (wanted.length && !wanted.includes(name)) continue;
     const browser = await type.launch();
-    for (const [label, check] of Object.entries(checks)) {
+    const all = samples.flatMap(([sample, url, checks]) =>
+      Object.entries(checks).map(([label, check]) => [`${sample}: ${label}`, url, check]),
+    );
+    for (const [label, url, check] of all) {
       const context = await browser.newContext({ baseURL: url });
       const page = await context.newPage();
       const asked = [];
@@ -210,5 +456,5 @@ try {
     await browser.close();
   }
 } finally {
-  server.kill();
+  for (const server of servers) server.kill();
 }

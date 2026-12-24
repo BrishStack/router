@@ -48,6 +48,9 @@ function open() {
       input.value = 'typed';
       dirty = true;
     },
+    clean() {
+      dirty = false;
+    },
     /** The same field, with its text, at its own address, and nothing goes on moving. */
     async stays(address: string) {
       expect([host.querySelector('input') === input, input.value]).toEqual([true, 'typed']);
@@ -80,10 +83,30 @@ test('Back after a location.replace() asks once, and the form stays', async () =
   await expect.poll(() => router.state.location.hash).toBe('#x');
   type();
   router.back();
-  await expect.poll(() => ask.mock.calls.length, { timeout: 9000 }).toBe(1);
+  // Not after the 5 seconds for a place that cannot be found again.
+  await expect.poll(() => ask.mock.calls.length, { timeout: 1000 }).toBe(1);
   await stays('/app/form#x');
   expect(ask.mock.calls.map(([to]) => to.href)).toEqual(['/app/a']);
-}, 20_000);
+});
+
+test('go() with replace on the way back to the form opens the page in its place', async () => {
+  const { router, type, clean } = open();
+  router.go('/a');
+  router.go('/form');
+  type();
+  const back = () => {
+    clean();
+    router.go('/', { replace: true });
+  };
+  // After the router has heard of it and is on its way back.
+  window.addEventListener('popstate', back, { once: true });
+  history.back();
+  await expect.poll(() => router.state.location.href).toBe('/app');
+  await wait(1500);
+  expect([location.pathname, router.state.location.href]).toEqual(['/app', '/app']);
+  router.back();
+  await expect.poll(() => router.state.location.href).toBe('/app/a');
+});
 
 test('a #section link while a page two steps back loads asks once, and the form stays', async () => {
   const { router, ask, type, stays } = open();

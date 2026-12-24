@@ -1,6 +1,11 @@
 {
   "extends": "./tsconfig.base.json",
-  "compilerOptions": { "rootDir": ".", "noEmit": true, "types": ["node"] },
+  "compilerOptions": {
+    "rootDir": ".",
+    "noEmit": true,
+    "types": ["node"],
+    "paths": { "#anchor": ["./src/anchor.tsx"], "@brishstack/router/core": ["./src/core/index.ts"] }
+  },
   "include": ["src", "test"],
   "exclude": ["test/registered.tsx"]
 }

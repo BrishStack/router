@@ -9,7 +9,7 @@ route('/orders/:id', {
     if (!user) throw redirect('/sign-in');
   },
   load: async ({ params, signal }) => {
-    const answer = await fetch(`/api/orders/${params.id}`, { signal });
+    const answer = await fetch(`/api/orders/${encodeURIComponent(params.id)}`, { signal });
     if (answer.status === 404) throw notFound();
     if (!answer.ok) throw new Error(`The server said ${answer.status}`);
     return answer.json();
@@ -19,6 +19,8 @@ route('/orders/:id', {
   error: Failed,
 });
 ```
+
+Params are decoded, so one from a link can hold `../` or `?`. Encode it, as here, when you put it in another address.
 
 What `load` gives is `data` in the match, next to `view`. The old page stays until the new one is ready, and the address changes together with the page.
 
@@ -58,7 +60,7 @@ A route keeps its data while its own path, params and query values stay the same
 - Both take the place of the route that waits or failed. The routes inside it do not show. Parents that were on the page already, or are ready, stay as they are, so a menu keeps working. While a parent itself waits, its own `pending` view shows.
 - A route without one of its own uses that of the nearest parent, and then that of the router. An `error` view may also come from the `lazy` file of the route or a parent; what is written in the route goes first. An error that no view shows is reported in the console.
 - `match.errorView` is what to show when drawing the `view` itself fails. `RouterView` does that for you.
-- `throw notFound()` shows the router's `notFound` view in that place, and makes `state.found` false.
+- `throw notFound()` shows the router's `notFound` view in that place, and makes `state.code` 404.
 
 ## Code that loads later
 

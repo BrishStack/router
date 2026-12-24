@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Walks from the station</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/style.css" />
+    <script type="importmap">
+      { "imports": { "@brishstack/router/core": "/node_modules/@brishstack/router/dist/core/index.js" } }
+    </script>
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to the page</a>
+    <header>
+      <nav aria-label="Main">
+        <a href="/">Walks from the station</a>
+        <a href="/walks">All walks</a>
+        <a href="/weather">Weather</a>
+      </nav>
+      <div id="bar" hidden></div>
+    </header>
+    <main id="content" tabindex="-1">
+      <noscript><p>This page needs JavaScript.</p></noscript>
+    </main>
+    <footer>A sample of @brishstack/router/core on a plain page.</footer>
+  </body>
+</html>

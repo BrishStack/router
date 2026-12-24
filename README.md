@@ -4,7 +4,7 @@ A typed router with a core that works in any framework, or none.
 
 ## Status
 
-Under construction, and **not released**. Ready: the core, with matching, typed paths, query values, history and loading, the BrishStack components, and rendering on a server. Next: a plain JavaScript app and a React app as proof, and a full review.
+Under construction, and **not released**. Ready: the core, with matching, typed paths, query values, history and loading; the BrishStack components; and rendering on a server. The core is tested on a plain page and in a React app too. There are no ready adapters for other frameworks yet: [the guide](docs/any-framework.md) has one for React to copy.
 
 ## Which import
 
@@ -40,6 +40,7 @@ In a BrishStack app the components draw it:
 
 ```tsx
 import { Link, RouterView } from '@brishstack/router';
+import { render } from '@brishstack/web';
 
 render(() => <RouterView router={router} />, document.body);
 
@@ -52,14 +53,33 @@ render(() => <RouterView router={router} />, document.body);
 - [Pages and links in BrishStack](docs/pages.md)
 - [After a move: focus, title, scroll](docs/after-a-move.md)
 - [On a server](docs/server.md)
+- [A plain page, or any framework](docs/any-framework.md)
 
-## A sample shop
+## Size
+
+What an app loads, minified and gzipped, without the BrishStack packages beside it. `npm run size` measures it, and fails when it grows past a limit.
+
+| | |
+| --- | --- |
+| `createRouter`, `route` | 5.2 kB |
+| the same with `afterMove` | 6.4 kB |
+| in BrishStack: `createRouter`, `route`, `RouterView`, `Outlet`, `Link` | 7.6 kB |
+| `pageData`, only on a server | 0.8 kB |
+
+## Two samples
 
 `examples/shop` is a small app with a list, a slow page, a page that fails, a sign-in and a form that asks before you leave. A small Node server without a framework draws its first page. With [`BrishStack/js`](https://github.com/BrishStack/js) checked out and built beside this repository:
 
 ```sh
 npm ci
 npm run sample   # http://localhost:5173/
+```
+
+`examples/plain` is a small app on a plain page: `@brishstack/router/core`, no framework, and no build of its own. The browser loads its files as they are.
+
+```sh
+npm run build
+npm run sample:plain   # http://localhost:5174/
 ```
 
 ## Licence

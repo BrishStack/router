@@ -25,6 +25,8 @@
   },
   "linter": {
     "enabled": true,
+    // React is here for one test only. Its rules would read every BrishStack component as one of React.
+    "domains": { "react": "none" },
     "rules": {
       "preset": "recommended",
       "style": {

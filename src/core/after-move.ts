@@ -81,7 +81,9 @@ export function afterMove(
   let atTop = false;
   let stopped = false;
   /** What had the focus when the move began. */
-  let from: Element | null = null;
+  let from: HTMLElement | null = null;
+  /** That too, or what was clicked in it when it is no control: in Safari a click does not focus a button. */
+  let used: Node | null = null;
 
   /** Someone types or moves about in the new page already, or it took the focus itself. */
   const busy = () => {
@@ -139,7 +141,7 @@ export function afterMove(
         // Also when an error or `notFound` took the place of the page, or made way for it, and when what had the
         // focus is gone.
         const other = now?.status !== before?.status || now?.route !== before?.route;
-        if (arriving || other || from?.isConnected === false) arrive(state);
+        if (arriving || other || used?.isConnected === false) arrive(state);
         if (scroll) scrollFor(state, old);
       } else if (scroll && !window.scrollY) {
         // A page from a server may have been scrolled already, by the browser or by someone who reads it.
@@ -154,7 +156,12 @@ export function afterMove(
 
   const unsubscribe = router.subscribe((next) => {
     // The first news of a move: what shows is still the old page.
-    if (next.status === 'idle' ? seen.status === 'idle' : next.matches === seen.matches) from = document.activeElement;
+    if (next.status === 'idle' ? seen.status === 'idle' : next.matches === seen.matches) {
+      from = document.activeElement as HTMLElement | null;
+      // The click that is being handled right now, if it is one. Not one outside a text that keeps the focus.
+      used = from;
+      if (from && from.tabIndex < 0 && window.event?.composedPath().includes(from)) used = window.event.target as Node;
+    }
     seen = next;
     if (entryOf(next) !== entry) {
       places.set(entry, place);

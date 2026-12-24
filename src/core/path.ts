@@ -7,7 +7,7 @@ export const fail = (message: string): never => {
   throw new Error(`@brishstack/router: ${message}`);
 };
 
-type Part = { kind: 'text' | 'param' | 'rest'; text: string; optional: boolean };
+type Part = { kind: 'fixed' | 'param' | 'rest'; text: string; optional: boolean };
 /** One way to reach a route. `/:lang?/about` is reached in two: with and without the param. */
 export interface Pattern {
   parts: Part[];
@@ -16,7 +16,6 @@ export interface Pattern {
 }
 /** `id` tells two routes with the same whole path apart. */
 type Link = { route: AnyRoute; path: string; parts: Part[]; id: number };
-const RANK = { text: 0, param: 1, rest: 2 };
 
 export const optionsOf = (route: AnyRoute) => route.options as Options;
 
@@ -27,11 +26,11 @@ export function parsePath(path: string): Part[] {
   const texts = path.slice(1).split('/');
   return texts.map((text, i) => {
     if (!text) fail(`the path "${path}" has an empty part.`);
-    const kind = text[0] === ':' ? 'param' : text[0] === '*' ? 'rest' : 'text';
-    if (kind === 'text') return { kind, text, optional: false };
+    const kind = text[0] === ':' ? 'param' : text[0] === '*' ? 'rest' : 'fixed';
+    if (kind === 'fixed') return { kind, text, optional: false };
     const optional = kind === 'param' && text.endsWith('?');
     const name = text.slice(1, optional ? -1 : undefined);
-    if (!name) fail(`a part of the path "${path}" needs a name after the "${text[0]}".`);
+    if (!name) fail(`the path "${path}" needs a name after the "${text[0]}".`);
     if (names.has(name)) fail(`the path "${path}" has "${name}" twice.`);
     names.add(name);
     if (kind === 'rest' && i < texts.length - 1) fail(`"${text}" must be the last part of "${path}".`);
@@ -43,11 +42,11 @@ export function parsePath(path: string): Part[] {
 const ways = (parts: Part[]): Part[][] =>
   parts.reduce<Part[][]>((all, part) => [...all.map((way) => [...way, part]), ...(part.optional ? all : [])], [[]]);
 
-/** One digit for each part: the best match sorts first, and `/files` before `/files/*path`. */
-const rank = ({ parts }: Pattern) => parts.map(({ kind }) => RANK[kind]).join('');
+/** The kinds sort by their names: the best match first, and `/files` before `/files/*path`. */
+const rank = ({ parts }: Pattern) => parts.map(({ kind }) => kind).join();
 /** Equal for two patterns that match the same addresses. */
 const shape = ({ parts }: Pattern) =>
-  parts.map(({ kind, text }) => (kind === 'text' ? `/${text}` : `/${kind}:`)).join('');
+  parts.map(({ kind, text }) => (kind === 'fixed' ? `/${text}` : `/${kind}:`)).join('');
 
 export interface Compiled {
   /** Best match first. */
@@ -100,7 +99,7 @@ export function match(patterns: Pattern[], pathname: string): { chain: Pattern['
   for (const { parts, chain } of patterns) {
     const rest = parts.at(-1)?.kind === 'rest' ? parts.length - 1 : -1;
     if (rest < 0 ? texts.length !== parts.length : texts.length < rest) continue;
-    if (!parts.every((part, i) => part.kind !== 'text' || part.text === texts[i])) continue;
+    if (!parts.every((part, i) => part.kind !== 'fixed' || part.text === texts[i])) continue;
     const params: Record<string, string> = Object.create(null);
     parts.forEach((part, i) => {
       if (part.kind === 'param') params[part.text] = texts[i]!;
@@ -119,7 +118,7 @@ function encode(value: string, name: string): string {
 
 export function fill(parts: Part[], params: Readonly<Record<string, unknown>> = {}): string {
   const texts = parts.flatMap(({ kind, text, optional }) => {
-    if (kind === 'text') return encodeURIComponent(text);
+    if (kind === 'fixed') return encodeURIComponent(text);
     const value = params[text];
     if (value === undefined || value === null) return optional ? [] : fail(`the param "${text}" is missing.`);
     if (kind === 'param') return encode(String(value), text);

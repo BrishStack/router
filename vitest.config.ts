@@ -23,7 +23,11 @@ const alias = Object.entries({
   '@brishstack/web/hydrate': 'web/src/hydrate.ts',
 }).map(([name, path]) => ({ find: new RegExp(`^${name}$`), replacement: source(path) }));
 // From this repository's sources too. In `dist` the `imports` of package.json tell.
-alias.push({ find: /^#anchor$/, replacement: fileURLToPath(new URL('src/anchor.tsx', import.meta.url)) });
+const own = (path: string) => fileURLToPath(new URL(path, import.meta.url));
+alias.push(
+  { find: /^#anchor$/, replacement: own('src/anchor.tsx') },
+  { find: /^@brishstack\/router\/core$/, replacement: own('src/core/index.ts') },
+);
 
 // Three projects:
 //   node     logic with no DOM (test/**/*.test.ts);

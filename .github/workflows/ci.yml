@@ -44,6 +44,9 @@ jobs:
       - run: npm run typecheck
         env:
           TSC: ${{ runner.temp }}/ts/node_modules/.bin/tsc
+      - run: npm run check:guides
+        env:
+          TSC: ${{ runner.temp }}/ts/node_modules/.bin/tsc
       - run: npm test
       - run: npm run check:types-speed
         env:
@@ -70,6 +73,7 @@ jobs:
           cd ../js && npm ci && npm run build
       - run: npm ci
       - run: npm test
+      - run: npm run check:guides
       - run: npm run build
       - run: npm run check:packed
       - run: npm pack --dry-run
@@ -89,13 +93,15 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - name: Check out BrishStack/js and install it
+      - name: Check out BrishStack/js and build it
         run: |
           git clone --depth 1 --branch main https://github.com/BrishStack/js.git ../js
-          cd ../js && npm ci
+          cd ../js && npm ci && npm run build
       - run: npm ci
       - run: npx playwright install --with-deps ${{ matrix.browser }}
       - run: npx vitest run --project "browser (${{ matrix.browser }})"
+      # The plain sample loads the build as it is.
+      - run: npm run build
       - run: npm run check:sample -- ${{ matrix.browser }}
 
   check:

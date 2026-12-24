@@ -30,8 +30,7 @@ export interface RouterState {
   readonly location: Location;
   /** What to show, outermost first. */
   readonly matches: readonly Match[];
-  readonly found: boolean;
-  /** For the answer of a server: 404 when the page is not there, 500 when a part of it failed. */
+  /** 404 when the page is not there, 500 when a part of it failed. A server answers with it. */
   readonly code: 200 | 404 | 500;
   /** Where `redirect()` sent the first page, with `base`. A server answers with it instead of the page. */
   readonly redirected: string | undefined;
@@ -132,8 +131,7 @@ function query(values: Readonly<Record<string, unknown>> = {}): string {
   for (const [name, value] of Object.entries(values))
     for (const one of Array.isArray(value) ? value : [value]) {
       if (one === undefined || one === null) continue;
-      if (typeof one === 'object')
-        fail(`the search value "${name}" must be a text, a number, true or false, or a list.`);
+      if (typeof one === 'object') fail(`the search value "${name}" cannot be an object.`);
       result.append(name, String(one));
     }
   const text = result.toString();
@@ -166,18 +164,18 @@ export function createRouter<const Routes extends readonly AnyRoute[]>(
   function find(address: string): Target {
     const url = parse(address);
     const path = inside(url.pathname);
-    const found = path === undefined ? undefined : match(patterns, path);
+    const found = path ? match(patterns, path) : undefined;
     const location = {
       pathname: path ?? url.pathname,
       search: url.search,
       hash: url.hash,
       href: addressOf(url),
     };
-    const target: Target = { location, entries: [], found: found !== undefined, params: found?.params ?? {} };
+    const target: Target = { location, entries: [], found: !!found, params: found?.params ?? {} };
     let search: Values = {};
     for (const [at, { route, path, parts, id }] of (found?.chain ?? []).entries()) {
       const own = optionsOf(route);
-      const names = parts.map(({ kind, text }) => kind !== 'text' && text);
+      const names = parts.map(({ kind, text }) => kind !== 'fixed' && text);
       const params = Object.fromEntries(Object.entries(target.params).filter(([name]) => names.includes(name)));
       let key = '';
       try {
@@ -236,12 +234,12 @@ export function createRouter<const Routes extends readonly AnyRoute[]>(
     if (error instanceof NotFound) {
       target.found = false;
       done.push(...missing);
-      return;
+    } else {
+      const entry = target.entries[done.length] as Entry;
+      const view = nearest('error', entry);
+      if (view === undefined) report(error);
+      done.push(matchOf(entry, { view, status: 'error', error, errorView: undefined }));
     }
-    const entry = target.entries[done.length] as Entry;
-    const view = nearest('error', entry);
-    if (view === undefined) report(error);
-    done.push(matchOf(entry, { view, status: 'error', error, errorView: undefined }));
   }
   /** Somewhere to be seen, for an error that no view shows. Outside a page `reportError` can end the process. */
   const report = (error: unknown) =>
@@ -258,6 +256,8 @@ export function createRouter<const Routes extends readonly AnyRoute[]>(
   }
 
   let state: RouterState;
+  /** Where that came from. */
+  let showing: Target;
   /** More than 0 while listeners hear of a change. */
   let telling = 0;
   const emit = (next: RouterState) => {
@@ -277,11 +277,11 @@ export function createRouter<const Routes extends readonly AnyRoute[]>(
     telling--;
   };
   const show = (target: Target, matches: readonly Match[], status: RouterState['status'] = 'idle') => {
-    const { location, params, found } = target;
+    const { location, params, found } = (showing = target);
     const search = target.entries.at(-1)?.search ?? {};
     const code = matches.at(-1)?.status === 'error' ? 500 : found ? 200 : 404;
     const title = titleOf(matches);
-    emit({ status, location, matches, found, code, redirected, params, search, title, position: at, fresh });
+    emit({ status, location, matches, code, redirected, params, search, title, position: at, fresh });
   };
 
   // ---- Loading
@@ -471,7 +471,7 @@ export function createRouter<const Routes extends readonly AnyRoute[]>(
           const { path, to } = thrown;
           const from = target;
           try {
-            if (hops === MAX_REDIRECTS) fail(`more than ${MAX_REDIRECTS} redirects, the last to "${path}".`);
+            if (hops === MAX_REDIRECTS) fail(`too many redirects, the last to "${path}".`);
             target = find(href(path, to));
             // The page that sends on is not one to come back to.
             if (mode === 'stay') mode = 'replace';
@@ -498,35 +498,40 @@ export function createRouter<const Routes extends readonly AnyRoute[]>(
   type Block = { when: () => boolean; ask: ((to: Location) => boolean | Promise<boolean>) | undefined };
   const blocks = new Set<Block>();
   let question = 0;
+  /** Ends what is loading, and any open question. */
+  const cancel = () => {
+    clearTimeout(timer);
+    question++;
+    current.abort();
+  };
   /** Who minds that this page makes way for another. */
   const minding = (target: Target) => {
-    const page = (at: Match | Entry | undefined, { params }: RouterState | Target) =>
-      JSON.stringify([at?.path, params]);
-    const here = page(state.matches.at(-1), state) === page(target.entries.at(-1), target);
-    return here ? [] : [...blocks].filter((b) => b.when());
+    const page = ({ entries, params }: Target) => JSON.stringify([entries.at(-1)?.path, params]);
+    return page(showing) === page(target) ? [] : [...blocks].filter((b) => b.when());
   };
   /** Runs `leave` when nobody minds. */
   function move(target: Target, leave: () => void): void {
     const mine = ++question;
     const asked = minding(target);
-    if (!asked.length) {
-      leave();
-      return;
-    }
-    void (async () => {
+    const all = async () => {
       for (const { ask } of asked) if (!(await ask?.(target.location)) || mine !== question) return;
       leave();
-    })();
+    };
+    if (asked.length) void all();
+    else leave();
   }
   const travel = (address: string, replace = false) => {
     const target = find(address);
-    move(target, () => open(target, replace ? 'replace' : 'push'));
+    const go = () => open(target, replace ? 'replace' : 'push');
+    // On the way back to the page that shows: from there, or the browser would go on to that page after this.
+    if (wanted) wanted = { ...wanted, target, go };
+    else move(target, go);
   };
 
   /** Where Back wanted to go, while we return to the page that shows, to ask there. */
-  let wanted: { target: Target; position: number; added: boolean } | undefined;
+  let wanted: { target: Target; position: number; added: boolean; go?: () => void } | undefined;
   /** Someone agreed to leave: the next arrival is not asked about. */
-  let leaving: typeof wanted;
+  let leaving: { added: boolean } | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let tries: number;
   /** A link can put another page in the place of the one that shows. */
@@ -542,7 +547,7 @@ export function createRouter<const Routes extends readonly AnyRoute[]>(
   };
   /** Asks about `wanted`, on the page that shows. A `lost` one has no way back, and gets a new place. */
   const ask = (lost: boolean) => {
-    const { target, position, added } = wanted as NonNullable<typeof wanted>;
+    const { target, position, added, go } = wanted as NonNullable<typeof wanted>;
     wanted = undefined;
     if (lost) {
       history.set(state.location.href, false);
@@ -551,13 +556,14 @@ export function createRouter<const Routes extends readonly AnyRoute[]>(
     }
     // What was loading has been cancelled.
     if (state.status === 'loading') open(find(history.get()), 'stay');
-    move(target, () => {
-      if (lost) return open(target, 'push');
-      leaving = { target, position, added };
+    const anew = () => open(target, 'push');
+    const leave = () => {
+      leaving = { added };
       // They said yes: when the browser forgets the move, or the place is gone, the page opens as a new one.
-      timer = setTimeout(() => open(target, 'push'), TRY_AGAIN);
+      timer = setTimeout(anew, TRY_AGAIN);
       history.move(position - history.position());
-    });
+    };
+    move(target, go ?? (lost ? anew : leave));
   };
   // The place it arrives at tells what a move was. Two of them can come in any order.
   const unlisten = history.listen((added = false) => {
@@ -571,8 +577,7 @@ export function createRouter<const Routes extends readonly AnyRoute[]>(
     // Coming back to the page that shows is not leaving it.
     if (agreed || isHome(target)) return leave();
     if (!minding(target).length) return move(target, leave);
-    question++;
-    current.abort();
+    cancel();
     // The first one: a later one may be our own return, on its way. That gets a moment, but may be forgotten.
     if (wanted) timer = setTimeout(home, TRY_AGAIN / 5);
     else {
@@ -666,9 +671,7 @@ export function createRouter<const Routes extends readonly AnyRoute[]>(
     },
     stop() {
       unlisten();
-      clearTimeout(timer);
-      question++;
-      current.abort();
+      cancel();
     },
   };
   return router as Router<RouteTable<Routes>>;

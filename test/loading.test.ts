@@ -362,7 +362,7 @@ describe('before, redirect and notFound', () => {
       { notFound: { view: 'missing' } },
     );
     const state = await router.ready();
-    expect([views(state), state.found, state.status]).toEqual(['orders>missing', false, 'idle']);
+    expect([views(state), state.code, state.status]).toEqual(['orders>missing', 404, 'idle']);
   });
 });
 
@@ -604,7 +604,7 @@ it('a page whose parent failed is still a page that exists', async () => {
   router.go('/a/b');
   const state = await router.ready();
   expect(state.matches.map((m) => m.view)).toEqual(['failed']);
-  expect(state.found).toBe(true);
+  expect(state.code).toBe(500);
 });
 
 it('reload never uses what was preloaded', async () => {
@@ -664,6 +664,7 @@ function tab({ takes = 5, lost = () => false }: { takes?: number; lost?: () => b
   type Entry = { url: string; state: unknown };
   const entries: Entry[] = [{ url: 'http://x/', state: null }];
   let at = 0;
+  let frames = 0;
   const listeners = new Set<() => void>();
   const tell = () => {
     for (const listener of [...listeners]) listener();
@@ -688,6 +689,9 @@ function tab({ takes = 5, lost = () => false }: { takes?: number; lost?: () => b
     history: {
       get state() {
         return entries[at]?.state;
+      },
+      get length() {
+        return entries.length + frames;
       },
       pushState: (state: unknown, _: string, url?: string) => push(state, url),
       replaceState: (state: unknown, _: string, url?: string) => put(state, url ?? entries[at]?.url),
@@ -718,9 +722,43 @@ function tab({ takes = 5, lost = () => false }: { takes?: number; lost?: () => b
       push(null, url);
       tell();
     },
+    /** A frame in the page opens another page, which counts for the length too. */
+    frame() {
+      frames++;
+    },
     addresses: () => entries.map(({ url }) => url.slice('http://x'.length)),
   };
 }
+
+it('a change of only query values does not ask, also on a page that failed or is not there', async () => {
+  const frame = (children: readonly AnyRoute[]) => route('/', { view: 'frame', error: 'failed', children });
+  const load = () => Promise.reject(new Error('no'));
+  const gone = () => Promise.reject(notFound());
+  const router = open(
+    [frame([route('/', { view: 'home' }), route('/bad/:id', { load }), route('/gone', { load: gone })])],
+    '/',
+    { notFound: { view: 'missing' } },
+  );
+  const ask = vi.fn(() => false);
+  for (const [address, view] of [
+    ['/bad/1', 'frame>failed'],
+    ['/gone', 'frame>missing'],
+    ['/no/such', 'missing'],
+  ] as const) {
+    router.visit(address);
+    await router.ready();
+    expect(views(router.state)).toBe(view);
+    const unblock = router.block(() => true, ask);
+    router.visit(`${address}?page=2`);
+    await router.ready();
+    expect([ask.mock.calls.length, router.state.location.search]).toEqual([0, '?page=2']);
+    router.visit(address === '/bad/1' ? '/bad/2' : '/');
+    await settle();
+    expect([ask.mock.calls.length, router.state.location.search]).toEqual([1, '?page=2']);
+    ask.mockClear();
+    unblock();
+  }
+});
 
 describe('Back while a page is blocked, in a browser', () => {
   const start = (options?: Parameters<typeof tab>[0], use = browser) => {
@@ -764,6 +802,8 @@ describe('Back while a page is blocked, in a browser', () => {
       const { place, router, form, seen, now, page, asked } = start();
       router.go('/a');
       router.go('/form');
+      // Now the length of the history does not tell that the next one takes a place.
+      place.frame();
       place.replace('/form#x');
       Object.assign(form, { dirty: true, leave });
       seen.length = 0;
@@ -842,6 +882,61 @@ describe('Back while a page is blocked, in a browser', () => {
     router.back();
     await wait(10_000);
     expect(now()).toEqual(page('/c#x', 'c'));
+  });
+  it('Back after a location.replace() asks at once when this is the last page of the history', async () => {
+    const { place, router, form, now, page, asked } = start();
+    router.go('/a');
+    router.go('/form');
+    place.replace('/form#x');
+    expect(router.state.position).toBe(3);
+    form.dirty = true;
+    router.back();
+    await wait(100);
+    expect(asked()).toEqual(['/a']);
+    expect(now()).toEqual(page('/form#x', 'form'));
+    expect([place.go.mock.calls.length, vi.getTimerCount()]).toEqual([2, 0]);
+  });
+  it('an address typed after the # is a new place, also after Back', async () => {
+    const { place, router } = start({}, hash);
+    router.go('/a');
+    router.go('/form');
+    router.back();
+    await wait(100);
+    place.add('#/c');
+    expect(router.state.position).toBe(3);
+    place.add('#/form');
+    expect(router.state.position).toBe(4);
+  });
+  it('go() with replace on the way back to the page opens it, in the place of the page', async () => {
+    for (const takes of [5, 300]) {
+      const { place, router, form, now, page } = start({ takes });
+      router.go('/a');
+      router.go('/form');
+      form.dirty = true;
+      router.back();
+      await wait(takes + 1);
+      form.dirty = false;
+      router.go('/c', { replace: true });
+      await wait(10_000);
+      expect(now()).toEqual(page('/c', 'c'));
+      expect(place.addresses()).toEqual(['/', '/a', '/c']);
+      expect(vi.getTimerCount()).toBe(0);
+    }
+  });
+  it('go() on the way back to the page opens it, after the page', async () => {
+    for (const takes of [5, 300]) {
+      const { place, router, form, now, page } = start({ takes });
+      router.go('/a');
+      router.go('/form');
+      form.dirty = true;
+      router.back();
+      await wait(takes + 1);
+      form.dirty = false;
+      router.go('/c');
+      await wait(10_000);
+      expect(now()).toEqual(page('/c', 'c'));
+      expect(place.addresses()).toEqual(['/', '/a', '/form', '/c']);
+    }
   });
   it('reload() on the way back to the page does not leave it', async () => {
     const { router, form, now, page, asked } = start({ takes: 20 });
@@ -1119,7 +1214,7 @@ it('page, data and address agree after any mix of moves', async () => {
       ],
     });
     const agree = (where: string) => {
-      const { status, location, matches, params, found } = router.state;
+      const { status, location, matches, params, code } = router.state;
       expect(status, where).toBe('idle');
       expect(location.href, where).toBe(history.get());
       expect(vi.getTimerCount(), where).toBe(0);
@@ -1133,7 +1228,7 @@ it('page, data and address agree after any mix of moves', async () => {
           ...(params.id ? [params.id === '2' ? undefined : `${params.shop}/${params.id}`] : []),
         ];
         expect(matches.map((m) => m.data)).toEqual(wanted);
-        expect(found).toBe(params.id !== '2');
+        expect(code).toBe(params.id === '2' ? 404 : 200);
       }
     };
     let unsaved = false;

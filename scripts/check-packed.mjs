@@ -48,9 +48,21 @@ function check(cwd, file, source, entry) {
 }
 try {
   const router = pack(root);
+  const { peerDependencies, dependencies } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+  const needed = Object.keys({ ...peerDependencies, ...dependencies });
+  report(
+    'it needs only BrishStack',
+    needed.every((name) => name.startsWith('@brishstack/')),
+    needed.join(),
+  );
   const alone = project('alone', [router]);
-  const installed = readdirSync(join(alone, 'node_modules/@brishstack'));
-  report('it brings no other package', installed.join() === 'router', installed.join());
+  const installed = readdirSync(join(alone, 'node_modules'), { recursive: true }).filter(
+    (name) => !name.startsWith('.'),
+  );
+  const packages = installed.filter((name) => name.endsWith('package.json'));
+  report('it brings no other package', packages.join() === '@brishstack/router/package.json', packages.join());
+  const own = readdirSync(join(alone, 'node_modules/@brishstack/router')).sort().join();
+  report('it has only the package in it', own === 'LICENSE,README.md,dist,package.json,src', own);
   check(
     alone,
     'app.ts',
@@ -64,7 +76,7 @@ if (router.state.params.id !== '5') throw new Error('wrong param');`,
   // The server of the guide as it stands there, with what it leaves to the reader.
   const [, guide] = /```ts\n([\s\S]*?)```/.exec(readFileSync(join(root, 'docs/server.md'), 'utf8'));
   writeFileSync(
-    join(alone, 'guide.mjs'),
+    join(alone, 'guide.ts'),
     `import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createServer, request } from 'node:http';
@@ -85,7 +97,7 @@ for (const path of ['/orders/5', '*', 'http://host/path', '/orders/dated', '/nop
 assert.deepEqual(codes, [200, 400, 400, 500, 404, 200]);
 server.close();`,
   );
-  const served = spawnSync(process.execPath, ['guide.mjs'], { cwd: alone, encoding: 'utf8', timeout: 20_000 });
+  const served = spawnSync(process.execPath, ['guide.ts'], { cwd: alone, encoding: 'utf8', timeout: 20_000 });
   report('the server of the guide answers all, and ends', served.status === 0, served.stderr);
 
   const app = project('app', [router, ...['signals', 'core', 'web'].map((name) => pack(join(js, name)))]);
@@ -94,7 +106,7 @@ server.close();`,
     'names.ts',
     `import { createRouter, Link, memory, Outlet, RouterView, route, useRouter } from '@brishstack/router';
 for (const part of [Link, Outlet, RouterView, useRouter]) if (typeof part !== 'function') throw new Error('missing');
-if (!createRouter({ routes: [route('/')], history: memory() }).state.found) throw new Error('not found');`,
+if (createRouter({ routes: [route('/')], history: memory() }).state.code !== 200) throw new Error('not found');`,
     'the root entry',
   );
   // The compiled package on a server, with no bundler that could compile its JSX again.
