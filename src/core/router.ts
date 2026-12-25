@@ -258,6 +258,8 @@ export function createRouter<const Routes extends readonly AnyRoute[]>(
   let state: RouterState;
   /** Where that came from. */
   let showing: Target;
+  /** It is there, and no `pending` view in its place. */
+  let full = false;
   /** More than 0 while listeners hear of a change. */
   let telling = 0;
   const emit = (next: RouterState) => {
@@ -278,6 +280,8 @@ export function createRouter<const Routes extends readonly AnyRoute[]>(
   };
   const show = (target: Target, matches: readonly Match[], status: RouterState['status'] = 'idle') => {
     const { location, params, found } = (showing = target);
+    full = status === 'idle';
+    agreed = false;
     const search = target.entries.at(-1)?.search ?? {};
     const code = matches.at(-1)?.status === 'error' ? 500 : found ? 200 : 404;
     const title = titleOf(matches);
@@ -416,6 +420,18 @@ export function createRouter<const Routes extends readonly AnyRoute[]>(
 
     const { entries, bad } = target;
     let done: Match[] = [];
+    /** Asks after all, when this page has got something to lose since the move began. It then starts again. */
+    const late = () => {
+      if (!full || agreed || !minding(target).length) return false;
+      cancel();
+      // A yes does not load it twice.
+      for (const match of done)
+        if (match.status === 'ready')
+          preloaded.set(keys.get(match)!, { data: Promise.resolve(match.data), until: Date.now() + PRELOAD_LASTS });
+      const position = history.position();
+      stay({ target, position, added, go: position === at ? () => open(target, mode) : undefined });
+      return true;
+    };
     const wait = () => {
       const there = [...done];
       // Parents that stay are there, whatever is still being asked or loaded.
@@ -429,6 +445,7 @@ export function createRouter<const Routes extends readonly AnyRoute[]>(
       const entry = target.entries[there.length];
       const view = entry && nearest('pending', entry);
       if (view === undefined) return false;
+      if (late()) return true;
       arrive();
       show(target, [...there, matchOf(entry!, { view, status: 'pending' })], 'loading');
       return true;
@@ -485,7 +502,7 @@ export function createRouter<const Routes extends readonly AnyRoute[]>(
           }
         }
         clearTimeout(soon);
-        return finish();
+        return late() || finish();
       }
     };
     // Not `onabort`: a `load` may set that.
@@ -498,6 +515,8 @@ export function createRouter<const Routes extends readonly AnyRoute[]>(
   type Block = { when: () => boolean; ask: ((to: Location) => boolean | Promise<boolean>) | undefined };
   const blocks = new Set<Block>();
   let question = 0;
+  /** They said yes to the move that is loading now. */
+  let agreed = false;
   /** Ends what is loading, and any open question. */
   const cancel = () => {
     clearTimeout(timer);
@@ -515,8 +534,10 @@ export function createRouter<const Routes extends readonly AnyRoute[]>(
     const asked = minding(target);
     const all = async () => {
       for (const { ask } of asked) if (!(await ask?.(target.location)) || mine !== question) return;
+      agreed = true;
       leave();
     };
+    agreed = false;
     if (asked.length) void all();
     else leave();
   }
@@ -529,7 +550,7 @@ export function createRouter<const Routes extends readonly AnyRoute[]>(
   };
 
   /** Where Back wanted to go, while we return to the page that shows, to ask there. */
-  let wanted: { target: Target; position: number; added: boolean; go?: () => void } | undefined;
+  let wanted: { target: Target; position: number; added: boolean; go?: (() => void) | undefined } | undefined;
   /** Someone agreed to leave: the next arrival is not asked about. */
   let leaving: { added: boolean } | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -545,6 +566,11 @@ export function createRouter<const Routes extends readonly AnyRoute[]>(
       history.move(steps);
     } else ask(!isHome(find(history.get())));
   };
+  const stay = (to: NonNullable<typeof wanted>) => {
+    wanted = to;
+    tries = 0;
+    home();
+  };
   /** Asks about `wanted`, on the page that shows. A `lost` one has no way back, and gets a new place. */
   const ask = (lost: boolean) => {
     const { target, position, added, go } = wanted as NonNullable<typeof wanted>;
@@ -555,7 +581,10 @@ export function createRouter<const Routes extends readonly AnyRoute[]>(
       emit({ ...state, position: at, fresh: false });
     }
     // What was loading has been cancelled.
-    if (state.status === 'loading') open(find(history.get()), 'stay');
+    if (state.status === 'loading') {
+      if (full) emit({ ...state, status: 'idle' });
+      else open(find(history.get()), 'stay');
+    }
     const anew = () => open(target, 'push');
     const leave = () => {
       leaving = { added };
@@ -571,20 +600,16 @@ export function createRouter<const Routes extends readonly AnyRoute[]>(
     const position = history.position();
     const target = find(history.get());
     if (wanted && isHome(target)) return ask(false);
-    const agreed = leaving;
+    const left = leaving;
     leaving = undefined;
-    const leave = () => open(target, 'stay', false, added || agreed?.added);
+    const leave = () => open(target, 'stay', false, added || left?.added);
     // Coming back to the page that shows is not leaving it.
-    if (agreed || isHome(target)) return leave();
+    if (left || isHome(target)) return leave();
     if (!minding(target).length) return move(target, leave);
     cancel();
     // The first one: a later one may be our own return, on its way. That gets a moment, but may be forgotten.
     if (wanted) timer = setTimeout(home, TRY_AGAIN / 5);
-    else {
-      wanted = { target, position, added };
-      tries = 0;
-      home();
-    }
+    else stay({ target, position, added });
   });
 
   open(find(history.get()), 'stay');

@@ -760,6 +760,151 @@ it('a change of only query values does not ask, also on a page that failed or is
   }
 });
 
+describe('what is typed while the next page loads', () => {
+  const page = (options: Partial<Parameters<typeof createRouter>[0]> = {}) => {
+    const history = memory('/form');
+    const slow = later<string>();
+    const load = vi.fn(() => slow.promise);
+    const router = open(
+      [
+        route('/', { view: 'home', load, pending: 'wait' }),
+        route('/form', { view: 'form' }),
+        route('/slow', { view: 'slow', load, pending: 'wait' }),
+        route('/old', {
+          before: async () => {
+            throw redirect('/slow');
+          },
+        }),
+      ],
+      '/form',
+      { history, pendingAfter: 100_000, ...options },
+    );
+    const form = { dirty: false };
+    const answer = later<boolean>();
+    const ask = vi.fn((_to: { pathname: string }) => answer.promise);
+    router.block(() => form.dirty, ask);
+    const now = () => [views(router.state), history.get(), router.state.status];
+    return { router, slow, load, form, ask, answer, now };
+  };
+
+  it.each(['/slow', '/old'])('asks before the page shows, and loads once (%s)', async (address) => {
+    const { router, slow, load, form, ask, answer, now } = page();
+    router.visit(address);
+    form.dirty = true;
+    slow.done('data');
+    await settle();
+    expect(now()).toEqual(['form', '/form', 'idle']);
+    expect(ask).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ pathname: '/slow' }));
+    answer.done(true);
+    await settle();
+    expect(now()).toEqual(['slow', '/slow', 'idle']);
+    expect(router.state.matches[0]?.data).toBe('data');
+    expect(load).toHaveBeenCalledOnce();
+    expect(ask).toHaveBeenCalledOnce();
+  });
+  it('stays when told to, and a later move asks again', async () => {
+    const { router, slow, form, ask, answer, now } = page();
+    router.go('/slow');
+    form.dirty = true;
+    slow.done('data');
+    answer.done(false);
+    await settle();
+    expect(now()).toEqual(['form', '/form', 'idle']);
+    router.go('/slow');
+    await settle();
+    expect(ask).toHaveBeenCalledTimes(2);
+  });
+  it('asks before a `pending` view takes the place of the form', async () => {
+    const { router, slow, form, ask, answer, now } = page({ pendingAfter: 1 });
+    router.go('/slow');
+    form.dirty = true;
+    await settle();
+    await vi.advanceTimersByTimeAsync(5);
+    expect(ask).toHaveBeenCalledOnce();
+    expect(now()).toEqual(['form', '/form', 'idle']);
+    answer.done(true);
+    await vi.advanceTimersByTimeAsync(5);
+    expect(views(router.state)).toBe('wait');
+    slow.done('data');
+    await settle();
+    expect(now()).toEqual(['slow', '/slow', 'idle']);
+    expect(ask).toHaveBeenCalledOnce();
+  });
+  it('someone who agreed to leave is not asked twice', async () => {
+    const { router, slow, form, ask, answer, now } = page();
+    form.dirty = true;
+    router.go('/slow');
+    answer.done(true);
+    await settle();
+    expect(now()).toEqual(['form', '/form', 'loading']);
+    slow.done('data');
+    await settle();
+    expect(now()).toEqual(['slow', '/slow', 'idle']);
+    expect(ask).toHaveBeenCalledOnce();
+  });
+  it('a yes counts for one move only', async () => {
+    const { router, slow, form, ask, answer, now } = page();
+    form.dirty = true;
+    router.go('/slow');
+    answer.done(true);
+    slow.done('data');
+    await settle();
+    form.dirty = false;
+    router.go('/form');
+    router.visit('/old');
+    form.dirty = true;
+    ask.mockResolvedValue(false);
+    await settle();
+    expect(now()).toEqual(['form', '/form', 'idle']);
+    expect(ask).toHaveBeenCalledTimes(2);
+  });
+  it('a reload that is sent to another page asks too', async () => {
+    let signedIn = true;
+    const router = open(
+      [
+        route('/', { view: 'sign in' }),
+        route('/form', {
+          view: 'form',
+          before: async () => {
+            if (!signedIn) throw redirect('/');
+          },
+        }),
+      ],
+      '/form',
+    );
+    await router.ready();
+    const ask = vi.fn(async () => false);
+    router.block(() => true, ask);
+    signedIn = false;
+    router.reload();
+    await settle();
+    expect(ask).toHaveBeenCalledOnce();
+    expect(views(router.state)).toBe('form');
+  });
+  it('Back: returns to the form, asks there, and goes on after a yes', async () => {
+    const { router, slow, form, load, ask, answer } = page();
+    router.go('/slow');
+    slow.done('data');
+    await settle();
+    router.go('/form');
+    const second = later<string>();
+    load.mockReturnValue(second.promise);
+    router.back();
+    await settle();
+    expect(router.state.status).toBe('loading');
+    form.dirty = true;
+    second.done('again');
+    await settle();
+    expect(ask).toHaveBeenCalledOnce();
+    expect([views(router.state), router.state.position, router.state.status]).toEqual(['form', 2, 'idle']);
+    answer.done(true);
+    await vi.advanceTimersByTimeAsync(5);
+    expect(views(router.state)).toBe('slow');
+    expect([router.state.position, router.state.fresh, router.state.matches[0]?.data]).toEqual([1, false, 'again']);
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('Back while a page is blocked, in a browser', () => {
   const start = (options?: Parameters<typeof tab>[0], use = browser) => {
     const place = tab(options);

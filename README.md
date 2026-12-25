@@ -61,9 +61,9 @@ What an app loads, minified and gzipped, without the BrishStack packages beside 
 
 | | |
 | --- | --- |
-| `createRouter`, `route` | 5.2 kB |
-| the same with `afterMove` | 6.4 kB |
-| in BrishStack: `createRouter`, `route`, `RouterView`, `Outlet`, `Link` | 7.6 kB |
+| `createRouter`, `route` | 5.3 kB |
+| the same with `afterMove` | 6.5 kB |
+| in BrishStack: `createRouter`, `route`, `RouterView`, `Outlet`, `Link` | 7.7 kB |
 | `pageData`, only on a server | 0.8 kB |
 
 ## Two samples

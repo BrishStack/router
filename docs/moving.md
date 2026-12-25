@@ -52,7 +52,7 @@ const unblock = router.block(
 
 While the first function says true, every move to another page asks the second one, Back included. It gives true to leave, or a promise of it. Without a second function people stay. A change of only the query or the hash does not ask, and neither does going from one address that no route has to another.
 
-It asks when a move begins. What someone types while the next page loads is not asked about, so disable the form while `status` is `loading`.
+It asks when a move begins, and again just before the next page shows when someone typed after that. A yes to the first question is enough for the whole move.
 
 The question can be asked again while it is still open, for example when someone presses Back twice, and a change of the query ends it. Then only the last answer counts, so close the first dialog, or give the same promise for both. `router.stop()` ends an open question.
 
