@@ -1,5 +1,7 @@
 # Pages and links in BrishStack
 
+In a BrishStack app, `RouterView`, `Outlet` and `Link` draw the pages and the links between them.
+
 ```tsx
 import { createRouter, Link, Outlet, RouterView, route } from '@brishstack/router';
 import { render } from '@brishstack/web';
@@ -61,6 +63,8 @@ const Failed = (props: ErrorProps) => <button onClick={props.retry}>Try again</b
 ## Link
 
 ```tsx
+import { Link } from '@brishstack/router';
+
 <Link to="/orders/:id" params={{ id: 42 }} search={{ page: 2 }} hash="items" preload>
   Order 42
 </Link>
@@ -85,6 +89,8 @@ To style the page people are on:
 An `aria-current` of your own wins. Page numbers need that for the first page, whose address may have no number:
 
 ```tsx
+import { Link } from '@brishstack/router';
+
 <Link to="/orders" search={{ page: 1 }} aria-current={page() === 1 ? 'page' : undefined}>1</Link>
 ```
 
@@ -105,6 +111,8 @@ Now a wrong path, param or query value in a `Link` is a type error, and `useRout
 ## useRouter
 
 ```tsx
+import { useRouter } from '@brishstack/router';
+
 function Header() {
   const router = useRouter();
   return <p>{router.state.status === 'loading' ? 'Loading…' : router.state.title}</p>;

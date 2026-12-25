@@ -1,5 +1,7 @@
 # Loading data
 
+A route can get its data before its page shows, and keep people off a page. It also says what to show while they wait, and when it fails.
+
 ```ts
 import { notFound, redirect, route } from '@brishstack/router/core';
 
@@ -65,6 +67,8 @@ A route keeps its data while its own path, params and query values stay the same
 ## Code that loads later
 
 ```ts
+import { route } from '@brishstack/router/core';
+
 route('/reports', { lazy: () => import('./reports.js') });
 ```
 

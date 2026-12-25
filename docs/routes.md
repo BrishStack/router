@@ -1,5 +1,7 @@
 # Routes and paths
 
+A route says which address shows what. The router finds the one that matches.
+
 ```ts
 import { createRouter, route } from '@brishstack/router/core';
 
@@ -22,6 +24,8 @@ const router = createRouter({
 ## Routes inside routes
 
 ```ts
+import { route } from '@brishstack/router/core';
+
 route('/orders', { view: Orders, children: [route('/', { view: AllOrders }), route('/:id', { view: Order })] });
 ```
 
@@ -32,6 +36,8 @@ route('/orders', { view: Orders, children: [route('/', { view: AllOrders }), rou
 `search` turns the query text into values. A route also gets those of its parents.
 
 ```ts
+import { route } from '@brishstack/router/core';
+
 route('/orders', { search: (q) => ({ page: Number(q.get('page') ?? 1) }) });
 ```
 

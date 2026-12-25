@@ -1,5 +1,7 @@
 # Moving and addresses
 
+The router opens a page from your code or from a link, and can ask before someone leaves one.
+
 ```ts
 router.go('/orders/:id', { params: { id: 42 }, search: { page: 2 }, hash: 'items' });
 router.go('/orders', { replace: true });

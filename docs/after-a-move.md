@@ -33,6 +33,8 @@ So give every page one `<h1>`, and every route a `title`, or at least the outerm
 ## Changing it
 
 ```tsx
+import { RouterView } from '@brishstack/router';
+
 <RouterView router={router} afterMove={{ announce: (state) => `Opened ${state.title}` }} />;
 <RouterView router={router} afterMove={{ focus: false, scroll: false }} />;
 <RouterView router={router} afterMove={false} />;

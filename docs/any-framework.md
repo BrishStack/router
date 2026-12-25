@@ -23,7 +23,7 @@ No build is needed. A browser finds the package with an import map:
 
 A view can be a function that gives the elements of a page. `make` is a small function of the sample, around `document.createElement`:
 
-```js examples/plain/app.js
+```js examples/plain/app.js check=no
 const Walk = ({ data }) => [
   make('h1', {}, data.name),
   make('p', {}, `${data.km} km, about ${Math.round(data.km / 4)} hours.`),
@@ -32,7 +32,7 @@ const Walk = ({ data }) => [
 ];
 ```
 
-```js examples/plain/app.js
+```js examples/plain/app.js check=no
 const router = createRouter({
   routes: [
     route('/', { view: Home }),
@@ -52,7 +52,7 @@ const router = createRouter({
 
 Then draw what shows, now and after each change:
 
-```js examples/plain/app.js
+```js examples/plain/app.js check=no
 const main = document.querySelector('main');
 let shown;
 function draw({ matches, location, status }) {
@@ -156,10 +156,11 @@ class Catch extends Component<{ match: Match; instead: (error: unknown) => React
 
 It is a file of this repository's tests, which run it with React 19 in strict mode. They check that what is drawn together never comes from two versions of the state, also while React draws something else in pieces.
 
-Make the router once, outside the components:
+Make the router once, outside the components. The line about `react` is only for a project whose own settings do not say so:
 
 ```tsx
 // router.tsx
+/** @jsxImportSource react */
 import { createRouter, route } from '@brishstack/router/core';
 import { Outlet, useRouterState } from './adapter.js';
 
@@ -205,6 +206,7 @@ export const router = createRouter({
 ```
 
 ```tsx
+/** @jsxImportSource react */
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterView } from './adapter.js';
