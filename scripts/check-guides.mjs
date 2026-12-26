@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 // Checks each example of the README and the guides with TypeScript, against the sources of this repository. What an
-// example leaves to the reader is in `guides.ts`. One that names a file, as in ```ts test/x.ts, must stand in that
-// file as it is; the checks of that file are then its own.
+// example leaves to the reader is in `guides.ts`. One that names a file of the repository, as in ```ts test/x.ts or
+// ```ts from=../test/x.ts, must stand in that file as it is; the checks of that file are then its own. A name without a
+// folder is only that of the example. The other words are those of `@brishstack/press`.
 //
 //   npm run check:guides
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readInfo } from './guide-info.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 // Inside the repository, so that the examples find the packages.
@@ -27,8 +29,7 @@ function* examples(text) {
     const start = at + 1;
     while (++at < lines.length && !lines[at].trimStart().startsWith('```'));
     const code = lines.slice(start, at).map((line) => (line.startsWith(indent) ? line.slice(indent.length) : line));
-    const [language, source] = info.trim().split(/\s+/);
-    yield { language, source, start, code };
+    yield { ...readInfo(info.trim()), start, code };
   }
 }
 
@@ -38,10 +39,17 @@ try {
   for (const guide of guides) {
     const folder = join(out, guide);
     mkdirSync(folder, { recursive: true });
-    for (const { language, source, start, code } of examples(readFileSync(join(root, guide), 'utf8'))) {
+    for (const example of examples(readFileSync(join(root, guide), 'utf8'))) {
+      const { language, file, from, start, removed } = example;
       const where = `${guide}:${start}`;
-      if (source) {
+      for (const word of example.unknown) problems.push(`${where} has a word that means nothing: "${word}"`);
+      const source = from
+        ? relative(root, join(root, dirname(guide), from)).replaceAll('\\', '/')
+        : file?.includes('/') && file;
+      if (source && !existsSync(join(root, source))) problems.push(`${where} names ${source}, which is not there`);
+      else if (source) {
         checked++;
+        const code = example.code.filter((_, at) => !removed.has(at + 1));
         if (!readFileSync(join(root, source), 'utf8').includes(`${code.join('\n')}\n`))
           problems.push(`${where} is not the same as in ${source}`);
         // For the other examples of this guide that import it.
@@ -50,10 +58,13 @@ try {
             join(folder, basename(source)),
             `export * from '../../../${source.replace(/\.tsx?$/, '.js')}';`,
           );
+      } else if (!example.check) {
+        // As the guide says.
       } else if (language === 'ts' || language === 'tsx') {
         checked++;
-        // One that starts with the name of its file can be imported by the others.
-        const name = /^\/\/ ([\w-]+)\.\w+/.exec(code[0])?.[1] ?? `line-${start}`;
+        const code = example.code.map((line, at) => (removed.has(at + 1) ? '' : line));
+        // One with the name of its file can be imported by the others.
+        const name = file?.replace(/\.\w+$/, '') ?? /^\/\/ ([\w-]+)\.\w+/.exec(code[0])?.[1] ?? `line-${start}`;
         const whole = code.some((line) => line.startsWith('import '));
         // The adapter of `any-framework.md` is for React.
         const react = code.some((line) => /from '(react|\.\/adapter)/.test(line));
