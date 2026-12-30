@@ -1,0 +1,17 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "tools/angular/out",
+    "declaration": true,
+    "sourceMap": true,
+    "types": [],
+    "paths": { "@brishstack/router/angular": ["./src/angular/index.ts"] }
+  },
+  "angularCompilerOptions": {
+    "compilationMode": "partial",
+    "strictTemplates": true,
+    "strictInjectionParameters": true
+  },
+  "include": ["src/angular", "docs/frameworks/angular.ts", "docs/frameworks/first/angular.ts"]
+}

@@ -1,10 +1,13 @@
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { playwright } from '@vitest/browser-playwright';
+import { execFile } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import solid from '@solidjs/vite-plugin';
 import vue from '@vitejs/plugin-vue';
 import type { TestProject } from 'vitest/node';
-import { createServer, type ViteDevServer } from 'vite';
+import { createServer, type Plugin, type ViteDevServer } from 'vite';
 import { defineConfig } from 'vitest/config';
 import brishstack from '../js/packages/compiler/src/vite.ts';
 
@@ -30,7 +33,7 @@ const alias = Object.entries({
 const own = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 alias.push(
   { find: /^#anchor$/, replacement: own('src/anchor.tsx') },
-  { find: /^@brishstack\/router\/(core|react|preact|vue|solid|svelte)$/, replacement: own('src/$1/index.ts') },
+  { find: /^@brishstack\/router\/(core|react|preact|vue|solid|svelte|angular)$/, replacement: own('src/$1/index.ts') },
 );
 
 const SOLID = /\/(shop|frameworks|first)\/solid\.tsx$/;
@@ -42,8 +45,31 @@ const ours = {
     SOLID.test(id) || REACT.test(id) ? null : compile.transform(code, id, options)) as typeof compile.transform,
 };
 
+const OF_ANGULAR = /\/router\/((?:src\/angular\/index|docs\/frameworks\/(?:first\/)?angular)\.ts)$/;
+let made: Promise<unknown> | undefined;
+/** The adapter for Angular as its own compiler makes it: nothing else knows its `input()`. */
+const angular: Plugin = {
+  name: 'angular',
+  enforce: 'pre',
+  async load(id) {
+    const [, path = ''] = OF_ANGULAR.exec(id) ?? [];
+    if (!path) return;
+    made ??= promisify(execFile)('node', ['scripts/ngc.mjs'], { cwd: own('.') });
+    await made;
+    const out = own(`tools/angular/out/${path.replace(/ts$/, 'js')}`);
+    const [code, map] = await Promise.all([readFile(out, 'utf8'), readFile(`${out}.map`, 'utf8')]);
+    return { code: code.replace(/\n\/\/# sourceMappingURL.*/, ''), map: { ...JSON.parse(map), sources: [id] } };
+  },
+};
+
 // Solid's own turns `hydratable` off in tests.
-const plugins = () => [ours, solid({ include: SOLID, ssr: true, solid: { hydratable: true } }), svelte(), vue()];
+const plugins = () => [
+  angular,
+  ours,
+  solid({ include: SOLID, ssr: true, solid: { hydratable: true } }),
+  svelte(),
+  vue(),
+];
 
 /** An ordinary server build: that of the browser tests would load the browser's half of each framework. */
 let node: Promise<ViteDevServer> | undefined;
@@ -69,7 +95,18 @@ export default defineConfig({
   plugins: plugins(),
   resolve: { alias },
   // Found one after the other while tests run, there would be two copies of Preact.
-  optimizeDeps: { include: ['preact', 'preact/compat', 'preact/compat/client', 'preact/jsx-dev-runtime'] },
+  optimizeDeps: {
+    include: [
+      'preact',
+      'preact/compat',
+      'preact/compat/client',
+      'preact/jsx-dev-runtime',
+      '@angular/compiler',
+      '@angular/core',
+      '@angular/common',
+      '@angular/platform-browser',
+    ],
+  },
   // Vue asks every app to say these.
   define: {
     __VUE_OPTIONS_API__: true,

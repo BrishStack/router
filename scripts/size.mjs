@@ -21,7 +21,7 @@ for (const { from, names, budget } of budgets) {
     conditions: ['browser'],
     // Not the `paths` of this repository, which lead to the sources.
     tsconfigRaw: '{}',
-    external: ['@brishstack/*', 'react', 'preact/compat', 'vue', 'solid-js', '@solidjs/web'],
+    external: ['@brishstack/*', 'react', 'preact/compat', 'vue', 'solid-js', '@solidjs/web', '@angular/*'],
     write: false,
     outfile: 'out.js',
   });

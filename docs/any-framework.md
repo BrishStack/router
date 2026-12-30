@@ -9,6 +9,7 @@ One package, with a part for each framework. Take the guide for your app:
 | Vue | `@brishstack/router/vue` | [Vue](vue.md) |
 | Solid | `@brishstack/router/solid` | [Solid](solid.md) |
 | Svelte | `@brishstack/router/svelte` | [Svelte](svelte.md) |
+| Angular | `@brishstack/router/angular` | [Angular](angular.md) |
 | BrishStack | `@brishstack/router` | [Routes as components](components.md) |
 | no framework | `@brishstack/router/core` | [A page without a framework](plain-page.md) |
 | something else | `@brishstack/router/core` | this page |

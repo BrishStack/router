@@ -62,7 +62,7 @@ In your app, leave out `history` and `afterMove`.
 - `<Route>` takes what [`route()`](routes.md#options-of-a-route) takes. What stands inside it are its `children`.
 - `<Router>` takes what `createRouter()` takes, without `routes`, and draws the page that is open. You need no `<RouterView>`.
 - `useRouter()` gives the router inside the pages: `useRouter().go('/')`.
-- The same tags work in [React](react.md), [Preact](preact.md), [Vue](vue.md), [Solid](solid.md) and [Svelte](svelte.md).
+- The same tags work in [React](react.md), [Preact](preact.md), [Vue](vue.md), [Solid](solid.md) and [Svelte](svelte.md), and as `<bs-route>` in [Angular](angular.md).
 
 ## Tags or objects?
 

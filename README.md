@@ -4,14 +4,14 @@ A typed router with a core that works in any framework, or none.
 
 ## Status
 
-Under construction, and **not released**. Ready: the core, with matching, typed paths, query values, history and loading; the BrishStack components; rendering on a server; and adapters for React, Preact, Vue, Solid and Svelte.
+Under construction, and **not released**. Ready: the core, with matching, typed paths, query values, history and loading; the BrishStack components; rendering on a server; and adapters for React, Preact, Vue, Solid, Svelte and Angular.
 
 ## Which import
 
 | Import | For |
 | --- | --- |
 | `@brishstack/router` | BrishStack apps |
-| `@brishstack/router/react`, `/preact`, `/vue`, `/solid`, `/svelte` | an app in that framework |
+| `@brishstack/router/react`, `/preact`, `/vue`, `/solid`, `/svelte`, `/angular` | an app in that framework |
 | `@brishstack/router/core` | plain JavaScript, servers, any other framework |
 
 ## A first look
@@ -50,7 +50,7 @@ render(() => <RouterView router={router} />, document.body);
 
 - [Routes and paths](docs/routes.md)
 - [Routes as components](docs/components.md)
-- In [React](docs/react.md), [Preact](docs/preact.md), [Vue](docs/vue.md), [Solid](docs/solid.md) and [Svelte](docs/svelte.md)
+- In [React](docs/react.md), [Preact](docs/preact.md), [Vue](docs/vue.md), [Solid](docs/solid.md), [Svelte](docs/svelte.md) and [Angular](docs/angular.md)
 - [Moving and addresses](docs/moving.md)
 - [Loading data](docs/loading.md)
 - [Pages and links in BrishStack](docs/pages.md)

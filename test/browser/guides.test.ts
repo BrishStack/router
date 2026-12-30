@@ -1,5 +1,7 @@
-// The apps of the guides `react.md`, `preact.md`, `vue.md`, `solid.md` and `svelte.md`, as a reader would start them: the first one, which the
+// The apps of the guides `react.md`, `preact.md`, `vue.md`, `solid.md`, `svelte.md` and `angular.md`, as a reader would start them: the first one, which the
 // home page of the site shows too, and the one that loads data.
+import '@angular/compiler';
+import { bootstrapApplication } from '@angular/platform-browser';
 import { render } from '@solidjs/web';
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -11,6 +13,8 @@ import { createApp } from 'vue';
 import { createComponent as createBrish } from '@brishstack/js';
 import { render as draw } from '@brishstack/web';
 import { App as BrishApp } from '../../docs/frameworks/first/brishstack.js';
+import { App as AngularFirst } from '../../docs/frameworks/first/angular.js';
+import { App as AngularApp } from '../../docs/frameworks/angular.js';
 import { App as ReactFirst } from '../../docs/frameworks/first/react.js';
 import { App as PreactFirst } from '../../docs/frameworks/first/preact.js';
 import { App as SolidFirst } from '../../docs/frameworks/first/solid.js';
@@ -50,6 +54,11 @@ const svelte = (app: typeof SvelteApp) => (host: HTMLElement) => {
   const made = mount(app, { target: host });
   return () => void unmount(made);
 };
+const angular = (app: typeof AngularApp | typeof AngularFirst) => (host: HTMLElement) => {
+  host.append(document.createElement('app-root'));
+  const made = bootstrapApplication(app);
+  return () => void made.then((app) => app.destroy());
+};
 type Start = (host: HTMLElement) => () => void;
 
 /** Puts the app on a page, and finds what the tests look at. */
@@ -71,6 +80,7 @@ test.each<[string, Start]>([
   ['Vue', vue(VueFirst)],
   ['Solid', solid(SolidFirst)],
   ['Svelte', svelte(SvelteFirst)],
+  ['Angular', angular(AngularFirst)],
 ])('the first app for %s', async (_, begin) => {
   const warned = vi.spyOn(console, 'warn');
   const { heading, link } = open(begin);
@@ -91,6 +101,7 @@ test.each<[string, Start]>([
   ['Vue', vue(VueApp)],
   ['Solid', solid(SolidApp)],
   ['Svelte', svelte(SvelteApp)],
+  ['Angular', angular(AngularApp)],
 ])('the app of the guide for %s', async (_, begin) => {
   const warned = vi.spyOn(console, 'warn');
   let answers = false;

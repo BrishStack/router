@@ -42,6 +42,23 @@ const frameworks: Record<
     const { render } = await import('svelte/server');
     return { framework: svelte, draw: async (router) => (await render(RouterView, { props: { router } })).body };
   },
+  async angular() {
+    const { angular, appOf } = await import('./angular.js');
+    const { bootstrapApplication, provideClientHydration } = await import('@angular/platform-browser');
+    const { provideServerRendering, renderApplication } = await import('@angular/platform-server');
+    const providers = [provideServerRendering(), provideClientHydration()];
+    return {
+      framework: angular,
+      async draw(router) {
+        const App = appOf(router);
+        const page = await renderApplication((context) => bootstrapApplication(App, { providers }, context), {
+          document: '<html><head></head><body><test-shop></test-shop></body></html>',
+          url: '/',
+        });
+        return /<body[^>]*>([\s\S]*)<\/body>/.exec(page)![1];
+      },
+    };
+  },
 };
 
 export async function draw(name: string, address: string) {

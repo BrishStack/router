@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Installs the packed package into empty projects. `/core` must work with nothing beside it; the root entry
-// works with the packed `js` packages of the sibling checkout, which must be built. Each of `/react`, `/preact`, `/vue`, `/solid`
-// and `/svelte` works with only its own framework there.
+// works with the packed `js` packages of the sibling checkout, which must be built. Each of `/react`, `/preact`, `/vue`, `/solid`,
+// `/svelte` and `/angular` works with only its own framework there.
 //
 //   npm run build && npm run check:packed
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -223,6 +223,70 @@ expectHtml(renderToString(() => createComponent(RouterView, { router })));`,
     const cwd = project(name, [router, ...packages]);
     check(cwd, 'app.ts', shop(name) + source + types, `/${name}`);
   }
+  // Angular's compiler checks the templates against our types, and its own links the package as it runs.
+  const ofAngular = ['core', 'common', 'compiler', 'platform-browser', 'platform-server'].map(
+    (each) => `@angular/${each}`,
+  );
+  const angular = project('angular', [router, ...at(...ofAngular, 'rxjs')]);
+  writeFileSync(
+    join(angular, 'app.ts'),
+    `import { Component, type Type } from '@angular/core';
+import { bootstrapApplication } from '@angular/platform-browser';
+import { provideServerRendering, renderApplication } from '@angular/platform-server';
+import { createRouter, injectRouter, Link, memory, Outlet, Route, Router, RouterView, route } from '@brishstack/router/angular';
+const make = (shell: Type<unknown>) => createRouter({
+  routes: [route('/', { view: shell, children: [route('/', { view: 'Home' }), route('/o/:id')] })],
+  history: memory('/'),
+});
+declare module '@brishstack/router/angular' {
+  interface Register { router: ReturnType<typeof make> }
+}
+@Component({ selector: 'app-shell', imports: [Link, Outlet], template: '<a bsLink="/">A</a><a bsLink="/o/:id" [params]="{ id: 5 }">B</a><bs-outlet />' })
+class Shell { router = injectRouter(); }
+@Component({ selector: 'app-root', imports: [RouterView], template: '<bs-router-view [router]="router" />' })
+class App { router = make(Shell); }
+@Component({ selector: 'app-tags', imports: [Route, Router], template: '<bs-router><bs-route path="/" view="x" /></bs-router>' })
+export class Tags {}
+const html = await renderApplication(
+  (context) => bootstrapApplication(App, { providers: [provideServerRendering()] }, context),
+  { document: '<app-root></app-root>', url: '/' },
+);
+if (!/<a [^>]*href="\\/" aria-current="page" data-active="">A<\\/a>/.test(html) || !html.includes('Home')) throw new Error(html);`,
+  );
+  const ngc = (files) => {
+    const compilerOptions = {
+      target: 'es2024',
+      module: 'esnext',
+      moduleResolution: 'bundler',
+      strict: true,
+      types: [],
+    };
+    writeFileSync(
+      join(angular, 'tsconfig.json'),
+      JSON.stringify({ compilerOptions, angularCompilerOptions: { strictTemplates: true }, files }),
+    );
+    const bin = join(root, 'tools/angular/node_modules/@angular/compiler-cli/bundles/src/bin/ngc.js');
+    return spawnSync(process.execPath, [bin, '-p', '.'], { cwd: angular, encoding: 'utf8' });
+  };
+  const right = ngc(['app.ts']);
+  report('/angular has its types, in templates too', right.status === 0, right.stderr + right.stdout);
+  writeFileSync(
+    join(angular, 'wrong.ts'),
+    `import { Component } from '@angular/core';
+import { Link } from '@brishstack/router/angular';
+import './app.js';
+@Component({ selector: 'app-a', imports: [Link], template: '<a bsLink="/nope">no such path</a>' })
+export class A {}
+@Component({ selector: 'app-b', imports: [Link], template: '<a bsLink="/o/:id" [params]="{ name: 5 }">another param</a>' })
+export class B {}`,
+  );
+  const wrongs = ngc(['wrong.ts']);
+  const found = (wrongs.stderr + wrongs.stdout).match(/wrong\.ts\S*:\S*4\S*:|wrong\.ts\S*:\S*6\S*:/g) ?? [];
+  report('/angular finds a wrong link in a template', found.length >= 2, wrongs.stderr + wrongs.stdout);
+  writeFileSync(join(angular, 'start.js'), `import '@angular/compiler';\nawait import('./app.js');`);
+  const ran = spawnSync(process.execPath, ['start.js'], { cwd: angular, encoding: 'utf8', timeout: 20_000 });
+  report('/angular runs, and ends', ran.status === 0, ran.stderr);
+
   // Svelte's files are compiled by the app: here by Vite, as a server build.
   const svelte = project('svelte', [router, ...at('svelte', 'vite', '@sveltejs/vite-plugin-svelte')]);
   writeFileSync(

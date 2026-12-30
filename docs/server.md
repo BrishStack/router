@@ -144,6 +144,15 @@ await router.ready();
 const html = renderToString(<RouterView router={router} />);
 ```
 
+```tsx tab=Preact check=no
+import { memory, pageData, RouterView } from '@brishstack/router/preact';
+import { renderToString } from 'preact-render-to-string';
+
+const router = makeRouter({ history: memory(request.url) });
+await router.ready();
+const html = renderToString(<RouterView router={router} />);
+```
+
 ```ts tab=Vue check=no
 import { memory, pageData, RouterView } from '@brishstack/router/vue';
 import { createSSRApp, h } from 'vue';
@@ -172,6 +181,20 @@ await router.ready();
 const { body } = await render(RouterView, { props: { router } });
 ```
 
+```ts tab=Angular check=no
+import { memory, pageData, RouterView } from '@brishstack/router/angular';
+import { bootstrapApplication, provideClientHydration } from '@angular/platform-browser';
+import { provideServerRendering, renderApplication } from '@angular/platform-server';
+
+const router = makeRouter({ history: memory(request.url) });
+await router.ready();
+const providers = [provideServerRendering(), provideClientHydration(), { provide: ROUTER, useValue: router }];
+const page = await renderApplication((context) => bootstrapApplication(App, { providers }, context), {
+  document: '<app-root></app-root>',
+  url: request.url,
+});
+```
+
 In the browser:
 
 ```tsx tab=React check=no
@@ -181,6 +204,15 @@ import { hydrateRoot } from 'react-dom/client';
 const router = makeRouter({ data: document.querySelector('script#data')?.textContent });
 await router.ready();
 hydrateRoot(document.getElementById('app')!, <RouterView router={router} />);
+```
+
+```tsx tab=Preact check=no
+import { RouterView } from '@brishstack/router/preact';
+import { hydrate } from 'preact';
+
+const router = makeRouter({ data: document.querySelector('script#data')?.textContent });
+await router.ready();
+hydrate(<RouterView router={router} />, document.getElementById('app')!);
 ```
 
 ```ts tab=Vue check=no
@@ -210,7 +242,16 @@ await router.ready();
 hydrate(RouterView, { target: document.getElementById('app')!, props: { router } });
 ```
 
-Solid also needs its `generateHydrationScript()` in the `<head>`.
+```ts tab=Angular check=no
+import { bootstrapApplication, provideClientHydration } from '@angular/platform-browser';
+
+const router = makeRouter({ data: document.querySelector('script#data')?.textContent });
+await router.ready();
+await bootstrapApplication(App, { providers: [provideClientHydration(), { provide: ROUTER, useValue: router }] });
+```
+
+- Solid also needs its `generateHydrationScript()` in the `<head>`.
+- In Angular, `ROUTER` is a token of yours: `new InjectionToken('router')`. `App` has `router = inject(ROUTER)`. Angular gives the whole page, so put the `data` script in the `document` that you give it.
 
 ## Limits
 

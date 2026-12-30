@@ -1,0 +1,10 @@
+{
+  "name": "angular-compiler",
+  "description": "Angular's own compiler, away from the rest: it wants an older TypeScript.",
+  "private": true,
+  "devDependencies": {
+    "@angular/compiler": "^22.3.4",
+    "@angular/compiler-cli": "^22.3.4",
+    "typescript": "~6.0.3"
+  }
+}

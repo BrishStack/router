@@ -93,6 +93,7 @@ What changes from case to case, such as a name, stands here as `…`.
 | --- | --- |
 | `this must be used inside <RouterView>.` | `Link` and `useRouter` need a `RouterView` around them. Put the menu into the view of an outer route |
 | `<Outlet> must be used inside <RouterView>.` | the same |
+| `this must be used inside <bs-router-view>.` | the same in Angular: `bsLink`, `injectRouter()` and `<bs-outlet />` need `<bs-router>` or `<bs-router-view>` around them |
 | ``a <Route> needs a `path`.`` | Write `path="/"` for a route that only holds others together |
 | `only <Route> can stand inside <Router> and <Route>.` | Something else is among the [tags](components.md), such as a menu. Put it into the `view` of an outer route. In React, a component of yours that gives routes cannot stand there either |
 | `a <Route> can stand only inside <Router> or another <Route>.` | A `<Route>` stands in a page, or without a `<Router>` around it |
