@@ -108,6 +108,7 @@ export default defineConfig({
         test: {
           name: 'browser',
           include: ['test/browser/**/*.test.{ts,tsx}'],
+          setupFiles: ['test/browser/safari-limit.ts'],
           testTimeout: 30_000,
           browser: {
             enabled: true,

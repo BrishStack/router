@@ -51,7 +51,7 @@ The examples here keep their address in memory, so that they leave the address a
 | `ready()` | a promise of the state, once nothing is loading |
 | `block(when, ask)` | keeps people on a page, [see below](#unsaved-work) |
 | `listen(element)` | has ordinary links open their pages, [see below](#ordinary-links) |
-| `state` | what is open: `status`, `location`, `matches`, `params`, `search` and `title`; `position`, its place in the history, and `fresh`, which is false after Back, Forward and a reload; `code`, which is 200, 404 when the page is not there or 500 when a part of it failed; and `redirected`, [for a server](server.md#what-to-answer) |
+| `state` | what is open: `status`, `location`, `matches`, `params`, `search` and `title`; `next`, the address that is on its way while the old page still shows; `position`, its place in the history, and `fresh`, which is false after Back, Forward and a reload; `code`, which is 200, 404 when the page is not there or 500 when a part of it failed; and `redirected`, [for a server](server.md#what-to-answer) |
 | `subscribe(fn)` | runs `fn` with the new state after each change; it returns a stop function |
 
 - Params are encoded for you. An empty one, `.` and `..` are refused: a browser would open another page.

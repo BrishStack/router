@@ -83,7 +83,27 @@ export default () => <RouterView router={router} afterMove={false} />;
 
 The name uses `replace`: otherwise Back would take away one letter after another. The kind makes a new place in the history, because choosing it is a step of its own.
 
-Does the server do the filtering? Then add a `load` that uses `search`. It runs again at each change, and cancels the request before.
+### When the server filters
+
+Add a `load` that uses `search`. It runs again at each change, and cancels the request before. Two more things:
+
+- **Put the fields in an outer route, and the list with its `load` in one inside it.** Otherwise a `pending` view takes the place of the fields too, while someone types.
+- **Begin with the address that is on its way.** The address changes together with the page, so while the list loads, `props.search` is still the old filter:
+
+```tsx
+import { useRouter } from '@brishstack/router';
+
+function useFilter() {
+  const router = useRouter();
+  return (name: string, value: string) => {
+    const { next, location } = router.state;
+    const query = new URLSearchParams((next ?? location).search);
+    router.go('/teas', { search: { ...Object.fromEntries(query), [name]: value || undefined }, replace: true });
+  };
+}
+```
+
+The [orders of the example office](https://docs.brishstack.com/examples/dashboard/#/orders) work like this.
 
 ## Page numbers
 

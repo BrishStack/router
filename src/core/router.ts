@@ -28,6 +28,8 @@ export interface RouterState {
   /** `loading` while a move is under way: what shows is still the old page, or a `pending` view. */
   readonly status: 'idle' | 'loading';
   readonly location: Location;
+  /** The address that is on its way, while the old page still shows. */
+  readonly next?: Location | undefined;
   /** What to show, outermost first. */
   readonly matches: readonly Match[];
   /** 404 when the page is not there, 500 when a part of it failed. A server answers with it. */
@@ -262,15 +264,18 @@ export function createRouter<const Routes extends readonly AnyRoute[]>(
   let full = false;
   /** More than 0 while listeners hear of a change. */
   let telling = 0;
-  const emit = (next: RouterState) => {
+  /** What they heard of last. */
+  let told: RouterState;
+  const emit = (next: RouterState, quiet?: unknown) => {
     state = next;
+    if (quiet) return;
     telling++;
+    told = next;
     for (const listener of [...listeners]) {
       // One before it moved on: the rest have heard of the newer state already.
-      if (state !== next) break;
-      if (!listeners.has(listener)) continue;
+      if (told !== next) break;
       try {
-        listener(next);
+        if (listeners.has(listener)) listener(state);
       } catch (error) {
         // A page that cannot be drawn must not keep the others, such as `ready()`, waiting.
         report(error);
@@ -457,7 +462,7 @@ export function createRouter<const Routes extends readonly AnyRoute[]>(
     // A new move begins. A page that is there at once says so only when it cancels another. A listener that moves
     // on has heard it already. On the first page there is no old one to wait on.
     if (first) sync || wait() || show(target, [], 'loading');
-    else if (state.status === 'loading' ? !telling : !sync) emit({ ...state, status: 'loading' });
+    else emit({ ...state, status: 'loading', next: target.location }, state.status === 'loading' ? telling : sync);
     // A listener may have moved on by now.
     if (signal.aborted) return;
     const finish = () => {
@@ -582,7 +587,7 @@ export function createRouter<const Routes extends readonly AnyRoute[]>(
     }
     // What was loading has been cancelled.
     if (state.status === 'loading') {
-      if (full) emit({ ...state, status: 'idle' });
+      if (full) emit({ ...state, status: 'idle', next: undefined });
       else open(find(history.get()), 'stay');
     }
     const anew = () => open(target, 'push');

@@ -48,6 +48,37 @@ describe('load', () => {
     expect([state.status, views(state), state.location.pathname]).toEqual(['idle', 'a', '/a/1']);
     expect(state.matches[0]?.data).toBe('tea');
   });
+  it('says where it is going until it is there, also when another move takes over', async () => {
+    const slow = later();
+    const routes = [
+      route('/', { view: 'home' }),
+      route('/list', { search: (q) => ({ word: q.get('word') }), pending: 'wait', load: () => slow.promise }),
+    ];
+    const router = open(routes);
+    const next = () => router.state.next?.href;
+    expect(next()).toBeUndefined();
+    router.go('/list', { search: { word: 'as' } });
+    expect([router.state.location.href, next()]).toEqual(['/', '/list?word=as']);
+    router.go('/list', { search: { word: 'assam' } });
+    expect([router.state.location.href, next()]).toEqual(['/', '/list?word=assam']);
+    // The address has come along with the `pending` view, so it is not on its way any more.
+    await vi.advanceTimersByTimeAsync(500);
+    expect([router.state.location.href, next()]).toEqual(['/list?word=assam', undefined]);
+    slow.done(1);
+    expect((await router.ready()).next).toBeUndefined();
+    router.go('/list', { search: { word: 'x' } });
+    router.go('/');
+    expect([router.state.status, next()]).toEqual(['idle', undefined]);
+  });
+  it('says the last place to every listener, when one of them moves on', () => {
+    const wait = () => new Promise(() => {});
+    const router = open([route('/', {}), route('/a', { load: wait }), route('/b', { load: wait })]);
+    const seen: unknown[] = [];
+    router.subscribe(({ next }) => next?.pathname === '/a' && router.go('/b'));
+    router.subscribe(({ next }) => seen.push(next?.pathname));
+    router.go('/a');
+    expect([seen, router.state.next?.pathname]).toEqual([['/b'], '/b']);
+  });
   it('gives load its params, checked query values and place', async () => {
     const load = vi.fn();
     const router = open(
