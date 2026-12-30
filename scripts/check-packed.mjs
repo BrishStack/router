@@ -310,7 +310,7 @@ if (plain !== '<a href="/" aria-current="page" data-active="">A</a>Home') throw 
     `import { svelte } from '@sveltejs/vite-plugin-svelte';
 export default { plugins: [svelte()], logLevel: 'warn', build: { ssr: 'app.js', outDir: 'out' } };`,
   );
-  const built = spawnSync('npx', ['vite', 'build'], { cwd: svelte, encoding: 'utf8' });
+  const built = spawnSync(process.execPath, ['node_modules/vite/bin/vite.js', 'build'], { cwd: svelte, encoding: 'utf8' });
   report('/svelte builds, without a warning', built.status === 0 && !built.stderr, built.stderr + built.stdout);
   const drawn = spawnSync(process.execPath, ['out/app.js'], { cwd: svelte, encoding: 'utf8', timeout: 20_000 });
   report('/svelte runs, and ends', drawn.status === 0, drawn.stderr);
