@@ -1,10 +1,6 @@
 import { type Accessor, createContext, useContext } from '@brishstack/js';
 import type { Router, RouterState } from './core/index.js';
-import type { Register } from './register.js';
-
-/** The router of the app, or one that takes any path when the app has not told which. */
-export type AppRouter = Register extends { router: infer Own } ? Own : Router<Record<string, unknown>>;
-export type AppTable = AppRouter extends Router<infer Table> ? Table : never;
+import type { AppRouter } from './register.js';
 
 export const RouterContext = createContext<Router<Record<string, unknown>> | undefined>(undefined);
 /** The place of the match that an `Outlet` here draws, and the state that all of them read. */

@@ -48,10 +48,13 @@ function sectionOf(hash: string): HTMLElement | null {
 /**
  * Focus, title, scroll and a word to screen readers when another page shows. Call it before you subscribe the
  * function that draws. A change of only query values moves nothing. Returns a stop function.
+ *
+ * `drawn` runs its function once the page has been drawn, for a framework that needs more than a moment for it.
  */
 export function afterMove(
   router: Pick<Router<unknown>, 'state' | 'subscribe'>,
   options: AfterMoveOptions = {},
+  drawn: (settle: () => void) => void = queueMicrotask,
 ): () => void {
   // On a server nothing moves.
   if (typeof document === 'undefined') return () => {};
@@ -74,7 +77,7 @@ export function afterMove(
 
   /** What the last news was, what was drawn last, and the last page that was there in full. */
   let seen = router.state;
-  let drawn = router.state;
+  let last = router.state;
   let done: RouterState | undefined;
   /** On the way to another page. A `pending` view may show already. */
   let arriving = false;
@@ -119,14 +122,14 @@ export function afterMove(
 
   function settle(): void {
     const { state } = router;
-    if (stopped || (state === drawn && done)) return;
+    if (stopped || (state === last && done)) return;
     const { position, location, status, fresh } = state;
     // At the start a redirect only takes the place of the first page.
-    if (location.pathname !== drawn.location.pathname && (done || position !== drawn.position)) {
+    if (location.pathname !== last.location.pathname && (done || position !== last.position)) {
       arriving = true;
       atTop = false;
     }
-    drawn = state;
+    last = state;
     if (status === 'loading') {
       if (scroll && arriving && fresh && !atTop) {
         scrollTo([0, 0]);
@@ -168,9 +171,9 @@ export function afterMove(
       entry = entryOf(next);
     }
     // By then everyone has drawn.
-    queueMicrotask(settle);
+    drawn(settle);
   });
-  queueMicrotask(settle);
+  drawn(settle);
 
   const scrolled = () => {
     place = here();

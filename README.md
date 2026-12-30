@@ -4,13 +4,14 @@ A typed router with a core that works in any framework, or none.
 
 ## Status
 
-Under construction, and **not released**. Ready: the core, with matching, typed paths, query values, history and loading; the BrishStack components; and rendering on a server. The core is tested on a plain page and in a React app too. There are no ready adapters for other frameworks yet: [the guide](docs/any-framework.md) has one for React to copy.
+Under construction, and **not released**. Ready: the core, with matching, typed paths, query values, history and loading; the BrishStack components; rendering on a server; and adapters for React, Vue, Solid and Svelte.
 
 ## Which import
 
 | Import | For |
 | --- | --- |
 | `@brishstack/router` | BrishStack apps |
+| `@brishstack/router/react`, `/vue`, `/solid`, `/svelte` | an app in that framework |
 | `@brishstack/router/core` | plain JavaScript, servers, any other framework |
 
 ## A first look
@@ -48,6 +49,8 @@ render(() => <RouterView router={router} />, document.body);
 ```
 
 - [Routes and paths](docs/routes.md)
+- [Routes as components](docs/components.md)
+- In [React](docs/react.md), [Vue](docs/vue.md), [Solid](docs/solid.md) and [Svelte](docs/svelte.md)
 - [Moving and addresses](docs/moving.md)
 - [Loading data](docs/loading.md)
 - [Pages and links in BrishStack](docs/pages.md)
@@ -62,13 +65,16 @@ render(() => <RouterView router={router} />, document.body);
 
 ## Size
 
-What an app loads, minified and gzipped, without the BrishStack packages beside it. `npm run size` measures it, and fails when it grows past a limit.
+What an app loads, minified and gzipped, without the framework beside it. `npm run size` measures it, and fails when it grows past a limit.
 
 | | |
 | --- | --- |
 | `createRouter`, `route` | 5.3 kB |
 | the same with `afterMove` | 6.5 kB |
-| in BrishStack: `createRouter`, `route`, `RouterView`, `Outlet`, `Link` | 7.7 kB |
+| in BrishStack: `createRouter`, `route`, `RouterView`, `Outlet`, `Link` | 7.8 kB |
+| the same as tags, with `Router` and `Route` | 8.1 kB |
+| in React, Vue or Solid, with tags | 7.9 to 8.2 kB |
+| on a plain page: `createRouter`, `route`, `show` | 6.9 kB |
 | `pageData`, only on a server | 0.8 kB |
 
 ## Two samples

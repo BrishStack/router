@@ -1,4 +1,4 @@
-// What an app really loads: some imports from dist, bundled and minified with the BrishStack peers left out,
+// What an app really loads: some imports from dist, bundled and minified with the frameworks left out,
 // then gzipped (level 9). Each line of size-budget.json has a budget; one over it fails.
 //
 //   npm run build && npm run size
@@ -21,7 +21,7 @@ for (const { from, names, budget } of budgets) {
     conditions: ['browser'],
     // Not the `paths` of this repository, which lead to the sources.
     tsconfigRaw: '{}',
-    external: ['@brishstack/*'],
+    external: ['@brishstack/*', 'react', 'vue', 'solid-js', '@solidjs/web'],
     write: false,
     outfile: 'out.js',
   });

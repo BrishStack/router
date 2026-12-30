@@ -1,11 +1,16 @@
 [
   { "from": "core/index.js", "names": "createRouter, route", "budget": 5350 },
   { "from": "core/index.js", "names": "createRouter, route, afterMove", "budget": 6550 },
-  { "from": "index.js", "names": "createRouter, route, RouterView, Outlet, Link", "budget": 7750 },
+  { "from": "index.js", "names": "createRouter, route, RouterView, Outlet, Link", "budget": 7800 },
+  { "from": "index.js", "names": "Router, Route, Link, Outlet, useRouter", "budget": 8250 },
+  { "from": "react/index.js", "names": "Router, Route, Link, Outlet, useRouter", "budget": 8300 },
+  { "from": "vue/index.js", "names": "Router, Route, Link, Outlet, useRouter", "budget": 8600 },
+  { "from": "solid/index.js", "names": "Router, Route, Link, Outlet, useRouter", "budget": 8500 },
   {
     "from": "core/index.js",
     "names": "createRouter, route, afterMove, hash, memory, redirect, notFound",
     "budget": 6750
   },
+  { "from": "core/index.js", "names": "createRouter, route, show", "budget": 7050 },
   { "from": "core/index.js", "names": "pageData", "budget": 850 }
 ]

@@ -126,6 +126,10 @@ The text comes from the address bar, so anyone can change it: check it there. Wh
 
 The values must be plain JSON: texts, numbers, true, false, `null`, lists and objects of these, and dates. The router compares them to see what changed. A `Set`, `Map` or `BigInt` is an error.
 
+## As tags
+
+You can write the same routes [as components](components.md): `<Route path="/orders" view={Orders} />`.
+
 ## Options of a route
 
 | Option | Does |

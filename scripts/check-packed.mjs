@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // Installs the packed package into empty projects. `/core` must work with nothing beside it; the root entry
-// works with the packed `js` packages of the sibling checkout, which must be built.
+// works with the packed `js` packages of the sibling checkout, which must be built. Each of `/react`, `/vue`, `/solid`
+// and `/svelte` works with only its own framework there.
 //
 //   npm run build && npm run check:packed
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,7 +31,7 @@ function pack(folder) {
   const out = execFileSync('npm', ['pack', '--json', '--pack-destination', temp], { cwd: folder, encoding: 'utf8' });
   return join(temp, Object.values(JSON.parse(out))[0].filename);
 }
-function check(cwd, file, source, entry) {
+function check(cwd, file, source, entry, jsxImportSource = '@brishstack/js') {
   writeFileSync(join(cwd, file), source);
   if (file.endsWith('.ts')) {
     // It must also end by itself: a timer left behind would keep a server's process alive.
@@ -38,8 +39,14 @@ function check(cwd, file, source, entry) {
     report(`${entry} runs, and ends`, run.status === 0, run.stderr || `it stopped with ${run.signal}`);
   }
   const compilerOptions = {
-    ...{ noEmit: true, strict: true, module: 'nodenext', target: 'es2022', types: [] },
-    ...{ jsx: 'preserve', jsxImportSource: '@brishstack/js' },
+    ...{
+      noEmit: true,
+      strict: true,
+      module: 'nodenext',
+      target: 'es2022',
+      types: existsSync(join(cwd, 'node_modules/@types/node')) ? ['node'] : [],
+    },
+    ...{ jsx: 'preserve', jsxImportSource },
   };
   writeFileSync(join(cwd, 'tsconfig.json'), JSON.stringify({ compilerOptions, files: [file] }));
   const tsc = process.env.TSC ?? join(root, 'node_modules/.bin/tsc');
@@ -48,13 +55,12 @@ function check(cwd, file, source, entry) {
 }
 try {
   const router = pack(root);
-  const { peerDependencies, dependencies } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
-  const needed = Object.keys({ ...peerDependencies, ...dependencies });
-  report(
-    'it needs only BrishStack',
-    needed.every((name) => name.startsWith('@brishstack/')),
-    needed.join(),
+  const { peerDependencies, peerDependenciesMeta, dependencies, devDependencies } = JSON.parse(
+    readFileSync(join(root, 'package.json'), 'utf8'),
   );
+  const needed = Object.keys(peerDependencies).filter((name) => !peerDependenciesMeta[name]?.optional);
+  needed.push(...Object.keys(dependencies ?? {}));
+  report('it needs no other package', !needed.length, needed.join());
   const alone = project('alone', [router]);
   const installed = readdirSync(join(alone, 'node_modules'), { recursive: true }).filter(
     (name) => !name.startsWith('.'),
@@ -151,6 +157,90 @@ export const missing = () => <Link to="/o/:id" />;
 export const nowhere = () => <Link to="/nope" />;`,
     'interface Register',
   );
+
+  // Each framework: what a server draws, `interface Register`, and nothing of the other frameworks.
+  const at = (...names) => names.map((name) => `${name}@${devDependencies[name]}`);
+  const shop = (
+    name,
+  ) => `import { createRouter, Link, memory, Outlet, RouterView, route } from '@brishstack/router/${name}';
+const make = (Shell: unknown) => createRouter({
+  routes: [route('/', { view: Shell, children: [route('/', { view: 'Home' }), route('/o/:id')] })],
+  history: memory('/'),
+});
+declare module '@brishstack/router/${name}' {
+  interface Register { router: ReturnType<typeof make> }
+}
+const expectHtml = (html: string) => {
+  const plain = html.replace(/ _hk=\\S+?(?=[ >])|<!--.*?-->/g, '').replace('data-active>', 'data-active="">');
+  if (plain !== '<a href="/" aria-current="page" data-active="">A</a>Home') throw new Error(html);
+};
+`;
+  const wrong = `
+// @ts-expect-error the param is missing
+export const missing = () => LINK({ to: '/o/:id' });
+// @ts-expect-error no such path
+export const nowhere = () => LINK({ to: '/nope' });
+`;
+  const frameworks = {
+    react: [
+      at('react', 'react-dom', '@types/react', '@types/react-dom'),
+      `import { createElement as h, Fragment } from 'react';
+import { renderToString } from 'react-dom/server';
+const router = make(() => h(Fragment, null, h(Link<'/'>, { to: '/' }, 'A'), h(Outlet)));
+await router.ready();
+expectHtml(renderToString(h(RouterView, { router })));`,
+      wrong.replaceAll('LINK', 'Link'),
+    ],
+    vue: [
+      at('vue', '@vue/server-renderer', '@types/node'),
+      `import { createSSRApp, h } from 'vue';
+import { renderToString } from '@vue/server-renderer';
+const router = make(() => [h(Link<'/'>, { to: '/' }, () => 'A'), h(Outlet)]);
+await router.ready();
+expectHtml(await renderToString(createSSRApp({ render: () => h(RouterView, { router }) })));`,
+      wrong.replaceAll('LINK', 'new Link'),
+    ],
+    solid: [
+      at('solid-js', '@solidjs/web'),
+      `import { createComponent } from 'solid-js';
+import { renderToString } from '@solidjs/web';
+const router = make(() => [createComponent(Link<'/'>, { to: '/', children: 'A' }), createComponent(Outlet, {})]);
+await router.ready();
+expectHtml(renderToString(() => createComponent(RouterView, { router })));`,
+      wrong.replaceAll('LINK', 'Link'),
+    ],
+  };
+  for (const [name, [packages, source, types]] of Object.entries(frameworks)) {
+    const cwd = project(name, [router, ...packages]);
+    check(cwd, 'app.ts', shop(name) + source + types, `/${name}`);
+  }
+  // Svelte's files are compiled by the app: here by Vite, as a server build.
+  const svelte = project('svelte', [router, ...at('svelte', 'vite', '@sveltejs/vite-plugin-svelte')]);
+  writeFileSync(
+    join(svelte, 'Shell.svelte'),
+    `<script>import { Link, Outlet } from '@brishstack/router/svelte';</script><Link to="/">A</Link><Outlet />`,
+  );
+  writeFileSync(
+    join(svelte, 'app.js'),
+    `import { createRouter, memory, RouterView, route } from '@brishstack/router/svelte';
+import { render } from 'svelte/server';
+import Shell from './Shell.svelte';
+const routes = [route('/', { view: Shell, children: [route('/', { view: 'Home' })] })];
+const router = createRouter({ routes, history: memory('/') });
+await router.ready();
+const { body } = await render(RouterView, { props: { router } });
+const plain = body.replace(/<!--.*?-->/g, '');
+if (plain !== '<a href="/" aria-current="page" data-active="">A</a>Home') throw new Error(body);`,
+  );
+  writeFileSync(
+    join(svelte, 'vite.config.js'),
+    `import { svelte } from '@sveltejs/vite-plugin-svelte';
+export default { plugins: [svelte()], logLevel: 'warn', build: { ssr: 'app.js', outDir: 'out' } };`,
+  );
+  const built = spawnSync('npx', ['vite', 'build'], { cwd: svelte, encoding: 'utf8' });
+  report('/svelte builds, without a warning', built.status === 0 && !built.stderr, built.stderr + built.stdout);
+  const drawn = spawnSync(process.execPath, ['out/app.js'], { cwd: svelte, encoding: 'utf8', timeout: 20_000 });
+  report('/svelte runs, and ends', drawn.status === 0, drawn.stderr);
 } finally {
   rmSync(temp, { recursive: true, force: true });
 }

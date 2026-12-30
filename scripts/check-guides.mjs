@@ -35,7 +35,10 @@ function* examples(text) {
 
 rmSync(out, { recursive: true, force: true });
 try {
-  const guides = ['README.md', ...readdirSync(join(root, 'docs')).map((name) => `docs/${name}`)];
+  const guides = [
+    'README.md',
+    ...readdirSync(join(root, 'docs')).flatMap((name) => (name.endsWith('.md') ? `docs/${name}` : [])),
+  ];
   for (const guide of guides) {
     const folder = join(out, guide);
     mkdirSync(folder, { recursive: true });
@@ -66,9 +69,7 @@ try {
         // One with the name of its file can be imported by the others.
         const name = file?.replace(/\.\w+$/, '') ?? /^\/\/ ([\w-]+)\.\w+/.exec(code[0])?.[1] ?? `line-${start}`;
         const whole = code.some((line) => line.startsWith('import '));
-        // The adapter of `any-framework.md` is for React.
-        const react = code.some((line) => /from '(react|\.\/adapter)/.test(line));
-        const first = react ? '/** @jsxImportSource react */' : whole ? '' : OURS;
+        const first = whole ? '' : OURS;
         // On the same lines as in the guide, so that TypeScript names the right one.
         writeFileSync(
           join(folder, `${name}.${language}`),
@@ -83,7 +84,7 @@ try {
     paths: {
       '#anchor': ['../src/anchor.tsx'],
       '@brishstack/router': ['../src/index.ts'],
-      '@brishstack/router/core': ['../src/core/index.ts'],
+      '@brishstack/router/*': ['../src/*/index.ts'],
     },
   };
   const include = ['**/*', '../scripts/guides.ts'];

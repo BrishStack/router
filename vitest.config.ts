@@ -1,6 +1,10 @@
+import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { playwright } from '@vitest/browser-playwright';
 import { fileURLToPath } from 'node:url';
+import solid from '@solidjs/vite-plugin';
+import vue from '@vitejs/plugin-vue';
 import type { TestProject } from 'vitest/node';
+import { createServer, type ViteDevServer } from 'vite';
 import { defineConfig } from 'vitest/config';
 import brishstack from '../js/packages/compiler/src/vite.ts';
 
@@ -26,8 +30,33 @@ const alias = Object.entries({
 const own = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 alias.push(
   { find: /^#anchor$/, replacement: own('src/anchor.tsx') },
-  { find: /^@brishstack\/router\/core$/, replacement: own('src/core/index.ts') },
+  { find: /^@brishstack\/router\/(core|react|vue|solid|svelte)$/, replacement: own('src/$1/index.ts') },
 );
+
+const SOLID = /\/(shop|frameworks)\/solid\.tsx$/;
+const REACT = /\/frameworks\/react\.tsx$/;
+const compile = brishstack();
+const ours = {
+  ...compile,
+  transform: ((code, id, options) =>
+    SOLID.test(id) || REACT.test(id) ? null : compile.transform(code, id, options)) as typeof compile.transform,
+};
+
+// Solid's own turns `hydratable` off in tests.
+const plugins = () => [ours, solid({ include: SOLID, ssr: true, solid: { hydratable: true } }), svelte(), vue()];
+
+/** An ordinary server build: that of the browser tests would load the browser's half of each framework. */
+let node: Promise<ViteDevServer> | undefined;
+const inNode = () =>
+  (node ??= createServer({
+    configFile: false,
+    appType: 'custom',
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+    optimizeDeps: { noDiscovery: true },
+    cacheDir: 'node_modules/.vite/shop',
+    plugins: plugins(),
+    resolve: { alias },
+  }));
 
 // Three projects:
 //   node     logic with no DOM (test/**/*.test.ts);
@@ -36,9 +65,15 @@ alias.push(
 // `npm test` and `npm run coverage` run node and dom; `npm run test:browser` runs browser
 // (once: `npx playwright install chromium firefox webkit`).
 export default defineConfig({
-  // Compiles the JSX of the test files with the compiler's own plugin.
-  plugins: [brishstack()],
+  // Compiles the JSX of the test files with the compiler's own plugin, and that of Solid, Svelte and Vue with theirs.
+  plugins: plugins(),
   resolve: { alias },
+  // Vue asks every app to say these.
+  define: {
+    __VUE_OPTIONS_API__: true,
+    __VUE_PROD_DEVTOOLS__: false,
+    __VUE_PROD_HYDRATION_MISMATCH_DETAILS__: false,
+  },
   test: {
     coverage: {
       provider: 'v8',
@@ -83,6 +118,10 @@ export default defineConfig({
               async serverPage({ project }: { project: TestProject }, address: string) {
                 const app = await project.vite.ssrLoadModule('/test/browser/hydrate-app.tsx');
                 return app.draw(address);
+              },
+              async shopPage(_: unknown, framework: string, address: string) {
+                const shop = await (await inNode()).ssrLoadModule('/test/browser/shop/server.ts');
+                return shop.draw(framework, address);
               },
             },
             instances: [{ browser: 'chromium' }, { browser: 'firefox' }, { browser: 'webkit' }],

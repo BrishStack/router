@@ -38,6 +38,18 @@
       }
     }
   },
+  "overrides": [
+    {
+      // Biome does not see what the page of a Svelte or Vue file uses.
+      "includes": ["**/*.svelte", "**/*.vue"],
+      "linter": {
+        "rules": {
+          "correctness": { "noUnusedVariables": "off", "noUnusedImports": "off" },
+          "style": { "useConst": "off", "useImportType": "off", "useVueMultiWordComponentNames": "off" }
+        }
+      }
+    }
+  ],
   "assist": {
     "enabled": false
   }

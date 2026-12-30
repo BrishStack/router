@@ -53,7 +53,7 @@ A value of `search` that is new each time, such as a date with the time of now, 
 
 ## TypeScript
 
-- **`Link` takes any text.** Tell the package about your routes [once](pages.md#checked-paths).
+- **`Link` takes any text.** With [tags](components.md#tags-or-objects) it always does. With objects, tell the package about your routes [once](pages.md#checked-paths).
 - **`data` is `unknown` in a view.** Give `ViewProps` its second type: `ViewProps<'/teas/:id', Tea>`.
 - **The data in `title` has no type.** Write `search`, then `load`, then `title`: TypeScript reads them in that order.
 - **`Property 'params' is missing`.** The path has a `:part`. Give its value.
@@ -93,4 +93,7 @@ What changes from case to case, such as a name, stands here as `…`.
 | --- | --- |
 | `this must be used inside <RouterView>.` | `Link` and `useRouter` need a `RouterView` around them. Put the menu into the view of an outer route |
 | `<Outlet> must be used inside <RouterView>.` | the same |
+| ``a <Route> needs a `path`.`` | Write `path="/"` for a route that only holds others together |
+| `only <Route> can stand inside <Router> and <Route>.` | Something else is among the [tags](components.md), such as a menu. Put it into the `view` of an outer route. In React, a component of yours that gives routes cannot stand there either |
+| `a <Route> can stand only inside <Router> or another <Route>.` | A `<Route>` stands in a page, or without a `<Router>` around it |
 | `the data of "…" cannot be sent: … is …, which JSON does not keep.` | a `load` gave something other than plain JSON. [What can be sent](server.md#the-data) |

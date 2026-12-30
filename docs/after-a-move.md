@@ -9,7 +9,7 @@ const stop = afterMove(router);
 router.subscribe(draw);
 ```
 
-Call it before you subscribe the function that draws: it notes what has the focus while the old page is still there. A framework that draws a moment later, such as React, is [the other way round](any-framework.md#react).
+Call it before you subscribe the function that draws: it notes what has the focus while the old page is still there. A framework that draws a moment later, such as React, is [the other way round](any-framework.md#another-framework). The ready adapters do it right.
 
 ## What happens
 

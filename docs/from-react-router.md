@@ -2,7 +2,7 @@
 
 Routes, loaders and redirects work much the same. The names differ, paths are whole paths that TypeScript knows, and there are no actions. The left side has the names of React Router 8 with `createBrowserRouter`.
 
-Is your app staying with React? The core works there, with [one file to copy](any-framework.md#react). In a BrishStack app the components are ready.
+Is your app staying with React? So does [the router](react.md): import from `@brishstack/router/react`. Do you write `<Routes>` and `<Route element>`? [Routes as components](components.md) look much the same.
 
 ## The same small app
 

@@ -1,5 +1,5 @@
 // A whole app on `@brishstack/router/core`, without a framework and without a build.
-import { afterMove, createRouter, notFound, route } from '@brishstack/router/core';
+import { createRouter, notFound, route, show } from '@brishstack/router/core';
 
 /** An element with what is in it. Texts stay texts, so nothing in the data can become markup. */
 function make(name, properties, ...inside) {
@@ -50,10 +50,10 @@ const Weather = ({ data }) => [
 
 const Loading = () => [make('h1', {}, 'One moment…')];
 
-const Failed = () => [
+const Failed = ({ retry }) => [
   make('h1', {}, 'That did not work'),
   make('p', {}, 'The server did not answer. Please try again.'),
-  make('button', { type: 'button', onclick: router.reload }, 'Try again'),
+  make('button', { type: 'button', onclick: retry }, 'Try again'),
 ];
 
 const Missing = () => [
@@ -79,23 +79,15 @@ const router = createRouter({
 
 // ---- Drawing
 
-const main = document.querySelector('main');
-let shown;
-function draw({ matches, location, status }) {
+// The page that is open, now and after each change, with focus, title, scroll and every link of the page.
+show(router, document.querySelector('main'));
+
+// The menu is outside of what the router draws.
+function menu({ location, status }) {
   document.getElementById('bar').hidden = status !== 'loading';
   for (const link of document.querySelectorAll('nav a'))
     if (link.getAttribute('href') === location.pathname) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
-  // Only `status` changed: a move began, and the old page stays until the new one is there.
-  if (matches === shown) return;
-  shown = matches;
-  const page = matches.at(-1);
-  main.replaceChildren(...(page ? page.view(page) : []));
 }
-
-// Focus, title, scroll and a word to screen readers. Before `draw`: it notes what has the focus in the old page.
-afterMove(router);
-router.subscribe(draw);
-draw(router.state);
-// Every link above is an ordinary one.
-router.listen(document);
+router.subscribe(menu);
+menu(router.state);

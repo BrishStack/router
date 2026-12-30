@@ -11,6 +11,7 @@ export {
   type RouterOptions,
   type RouterState,
 } from './router.js';
+export { type PlainProps, show } from './show.js';
 export type {
   AnyRoute,
   Context,

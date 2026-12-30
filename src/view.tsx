@@ -2,23 +2,8 @@ import { type Component, memo, onCleanup, type Renderable, signal, useContext, w
 import { ErrorBoundary } from '@brishstack/js/async';
 import { createComponent } from '@brishstack/web';
 import { OutletContext, RouterContext, useAnyRouter } from './context.js';
-import { type AfterMoveOptions, afterMove, type Match, type Params, type ParamsOf, type Router } from './core/index.js';
-
-/** What a view gets. All of it is live: read it where you use it. */
-export interface ViewProps<Path extends string = string, Data = unknown, Search = unknown> {
-  /** What `load` gave. */
-  readonly data: Data;
-  /** The params of this route and its parents. */
-  readonly params: ParamsOf<Path> & Partial<Params>;
-  /** The query values of this route and its parents. */
-  readonly search: Search;
-}
-/** What an `error` view gets. */
-export interface ErrorProps {
-  readonly error: unknown;
-  /** Loads the page again. */
-  readonly retry: () => void;
-}
+import { type AfterMoveOptions, afterMove, type Match, type Params, type Router } from './core/index.js';
+import type { ErrorProps, ViewProps } from './tree.js';
 
 const sameValues = (a: object, b: object) => JSON.stringify(a) === JSON.stringify(b);
 

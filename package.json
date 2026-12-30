@@ -8,7 +8,11 @@
     "routing",
     "navigation",
     "history",
-    "framework-agnostic"
+    "framework-agnostic",
+    "react",
+    "vue",
+    "solid",
+    "svelte"
   ],
   "license": "MIT",
   "author": "BrishStack",
@@ -33,6 +37,23 @@
       "types": "./dist/core/index.d.ts",
       "default": "./dist/core/index.js"
     },
+    "./react": {
+      "types": "./dist/react/index.d.ts",
+      "default": "./dist/react/index.js"
+    },
+    "./vue": {
+      "types": "./dist/vue/index.d.ts",
+      "default": "./dist/vue/index.js"
+    },
+    "./solid": {
+      "types": "./dist/solid/index.d.ts",
+      "default": "./dist/solid/index.js"
+    },
+    "./svelte": {
+      "types": "./dist/svelte/index.d.ts",
+      "svelte": "./dist/svelte/index.js",
+      "default": "./dist/svelte/index.js"
+    },
     "./package.json": "./package.json"
   },
   "imports": {
@@ -51,8 +72,8 @@
     "test": "vitest run --project node --project dom",
     "test:browser": "vitest run --project browser",
     "coverage": "vitest run --coverage --project node --project dom --project \"browser (chromium)\"",
-    "typecheck": "\"${TSC:-tsc}\" --noEmit && \"${TSC:-tsc}\" -p tsconfig.registered.json && \"${TSC:-tsc}\" -p examples/shop && \"${TSC:-tsc}\" -p examples/plain",
-    "build": "\"${TSC:-tsc}\" -p tsconfig.build.json && bsc src --out-dir dist",
+    "typecheck": "\"${TSC:-tsc}\" --noEmit && \"${TSC:-tsc}\" -p tsconfig.registered.json && \"${TSC:-tsc}\" -p examples/shop && \"${TSC:-tsc}\" -p examples/plain && svelte-check --tsconfig ./tsconfig.svelte.json",
+    "build": "\"${TSC:-tsc}\" -p tsconfig.build.json && bsc src --out-dir dist && node -e \"const fs = require('fs'); for (const f of fs.readdirSync('src/svelte')) if (f.endsWith('.svelte')) fs.copyFileSync('src/svelte/' + f, 'dist/svelte/' + f)\"",
     "size": "node scripts/size.mjs",
     "lint": "biome lint .",
     "format": "biome format --write .",
@@ -69,7 +90,12 @@
   "peerDependencies": {
     "@brishstack/js": ">=0.0.0 <1.0.0",
     "@brishstack/signals": ">=0.0.0 <1.0.0",
-    "@brishstack/web": ">=0.0.0 <1.0.0"
+    "@brishstack/web": ">=0.0.0 <1.0.0",
+    "@solidjs/web": "^2.0.0",
+    "react": "^19.0.0",
+    "solid-js": "^2.0.0",
+    "svelte": "^5.3.0",
+    "vue": "^3.5.0"
   },
   "peerDependenciesMeta": {
     "@brishstack/js": {
@@ -79,6 +105,21 @@
       "optional": true
     },
     "@brishstack/web": {
+      "optional": true
+    },
+    "@solidjs/web": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "solid-js": {
+      "optional": true
+    },
+    "svelte": {
+      "optional": true
+    },
+    "vue": {
       "optional": true
     }
   },
@@ -94,20 +135,30 @@
     "@brishstack/tsconfig": "^0.1.1",
     "@brishstack/web": "file:../js/packages/web",
     "@changesets/cli": "^3.1.0",
+    "@solidjs/vite-plugin": "^3.0.1",
+    "@solidjs/web": "^2.0.6",
+    "@sveltejs/ts-content-mapper": "^0.2.2",
+    "@sveltejs/vite-plugin-svelte": "^7.4.0",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-vue": "^6.1.2",
     "@vitest/browser-playwright": "5.1.2",
     "@vitest/coverage-v8": "5.1.2",
+    "@vue/server-renderer": "^3.5.48",
     "axe-core": "4.14.1",
     "esbuild": "^0.28.2",
     "happy-dom": "21.0.4",
     "playwright": "1.66.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "solid-js": "^2.0.6",
+    "svelte": "^5.63.1",
+    "svelte-check": "^4.8.2",
     "typescript": "^7.0.2",
     "vite": "^8.4.3",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "vue": "^3.5.48"
   },
   "sideEffects": false
 }
