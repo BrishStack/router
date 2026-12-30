@@ -5,6 +5,7 @@ One package, with a part for each framework. Take the guide for your app:
 | Your app is made with | Import from | Guide |
 | --- | --- | --- |
 | React | `@brishstack/router/react` | [React](react.md) |
+| Preact | `@brishstack/router/preact` | [Preact](preact.md) |
 | Vue | `@brishstack/router/vue` | [Vue](vue.md) |
 | Solid | `@brishstack/router/solid` | [Solid](solid.md) |
 | Svelte | `@brishstack/router/svelte` | [Svelte](svelte.md) |
@@ -76,4 +77,4 @@ Three steps work everywhere:
 2. Draw `matches[0]`, and let its view draw the next one inside it. Keep a view while its route and `status` stay the same.
 3. Call `router.listen(document)` and `afterMove(router)`. When the framework draws at once in `subscribe`, call `afterMove` before it. When it draws a moment later, call `afterMove` after it.
 
-The ready ones are short and good to copy from: [`src/react`](https://github.com/BrishStack/router/blob/main/src/react/index.ts) is one file. For Preact, try `/react` with `preact/compat`. We have not tested that.
+The ready ones are short and good to copy from: [`src/react`](https://github.com/BrishStack/router/blob/main/src/react/index.ts) is one file.

@@ -13,6 +13,13 @@ const frameworks: Record<
     const { renderToString } = await import('react-dom/server');
     return { framework: react, draw: (router) => renderToString(createElement(RouterView, { router })) };
   },
+  async preact() {
+    const { preact } = await import('./preact.js');
+    const { RouterView } = await import('../../../src/preact/index.js');
+    const { createElement } = await import('preact/compat');
+    const { renderToString } = await import('preact-render-to-string');
+    return { framework: preact, draw: (router) => renderToString(createElement(RouterView, { router })) };
+  },
   async vue() {
     const { vue } = await import('./vue.js');
     const { RouterView } = await import('../../../src/vue/index.js');

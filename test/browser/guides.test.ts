@@ -1,8 +1,9 @@
-// The apps of the guides `react.md`, `vue.md`, `solid.md` and `svelte.md`, as a reader would start them: the first one, which the
+// The apps of the guides `react.md`, `preact.md`, `vue.md`, `solid.md` and `svelte.md`, as a reader would start them: the first one, which the
 // home page of the site shows too, and the one that loads data.
 import { render } from '@solidjs/web';
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
+import { createElement as createPreact, render as renderPreact } from 'preact';
 import { createComponent } from 'solid-js';
 import { mount, unmount } from 'svelte';
 import { afterEach, expect, test, vi } from 'vitest';
@@ -11,10 +12,12 @@ import { createComponent as createBrish } from '@brishstack/js';
 import { render as draw } from '@brishstack/web';
 import { App as BrishApp } from '../../docs/frameworks/first/brishstack.js';
 import { App as ReactFirst } from '../../docs/frameworks/first/react.js';
+import { App as PreactFirst } from '../../docs/frameworks/first/preact.js';
 import { App as SolidFirst } from '../../docs/frameworks/first/solid.js';
 import SvelteFirst from '../../docs/frameworks/svelte/first/App.svelte';
 import VueFirst from '../../docs/frameworks/vue/first/App.vue';
 import { App as ReactApp } from '../../docs/frameworks/react.js';
+import { App as PreactApp } from '../../docs/frameworks/preact.js';
 import { App as SolidApp } from '../../docs/frameworks/solid.js';
 import SvelteApp from '../../docs/frameworks/svelte/App.svelte';
 import VueApp from '../../docs/frameworks/vue/App.vue';
@@ -32,6 +35,10 @@ const react = (app: typeof ReactApp) => (host: HTMLElement) => {
   const root = createRoot(host);
   root.render(createElement(app));
   return () => root.unmount();
+};
+const preact = (app: typeof PreactApp) => (host: HTMLElement) => {
+  renderPreact(createPreact(app, null), host);
+  return () => renderPreact(null, host);
 };
 const vue = (app: typeof VueApp) => (host: HTMLElement) => {
   const made = createApp(app);
@@ -60,6 +67,7 @@ function open(begin: Start) {
 test.each<[string, Start]>([
   ['BrishStack', (host) => draw(() => createBrish(BrishApp, {}), host)],
   ['React', react(ReactFirst)],
+  ['Preact', preact(PreactFirst)],
   ['Vue', vue(VueFirst)],
   ['Solid', solid(SolidFirst)],
   ['Svelte', svelte(SvelteFirst)],
@@ -79,6 +87,7 @@ test.each<[string, Start]>([
 
 test.each<[string, Start]>([
   ['React', react(ReactApp)],
+  ['Preact', preact(PreactApp)],
   ['Vue', vue(VueApp)],
   ['Solid', solid(SolidApp)],
   ['Svelte', svelte(SvelteApp)],

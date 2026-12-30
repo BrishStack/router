@@ -10,6 +10,7 @@
     "history",
     "framework-agnostic",
     "react",
+    "preact",
     "vue",
     "solid",
     "svelte"
@@ -40,6 +41,10 @@
     "./react": {
       "types": "./dist/react/index.d.ts",
       "default": "./dist/react/index.js"
+    },
+    "./preact": {
+      "types": "./dist/preact/index.d.ts",
+      "default": "./dist/preact/index.js"
     },
     "./vue": {
       "types": "./dist/vue/index.d.ts",
@@ -74,6 +79,7 @@
     "coverage": "vitest run --coverage --project node --project dom --project \"browser (chromium)\"",
     "typecheck": "\"${TSC:-tsc}\" --noEmit && \"${TSC:-tsc}\" -p tsconfig.registered.json && \"${TSC:-tsc}\" -p examples/shop && \"${TSC:-tsc}\" -p examples/plain && svelte-check --tsconfig ./tsconfig.svelte.json",
     "build": "\"${TSC:-tsc}\" -p tsconfig.build.json && bsc src --out-dir dist && node -e \"const fs = require('fs'); for (const f of fs.readdirSync('src/svelte')) if (f.endsWith('.svelte')) fs.copyFileSync('src/svelte/' + f, 'dist/svelte/' + f)\"",
+    "preact": "node scripts/preact.mjs",
     "size": "node scripts/size.mjs",
     "lint": "biome lint .",
     "format": "biome format --write .",
@@ -92,6 +98,7 @@
     "@brishstack/signals": ">=0.0.0 <1.0.0",
     "@brishstack/web": ">=0.0.0 <1.0.0",
     "@solidjs/web": "^2.0.0",
+    "preact": "^11.0.0",
     "react": "^19.0.0",
     "solid-js": "^2.0.0",
     "svelte": "^5.3.0",
@@ -108,6 +115,9 @@
       "optional": true
     },
     "@solidjs/web": {
+      "optional": true
+    },
+    "preact": {
       "optional": true
     },
     "react": {
@@ -150,6 +160,8 @@
     "esbuild": "^0.28.2",
     "happy-dom": "21.0.4",
     "playwright": "1.66.0",
+    "preact": "^11.3.0",
+    "preact-render-to-string": "^6.8.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "solid-js": "^2.0.6",

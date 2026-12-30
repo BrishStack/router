@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Installs the packed package into empty projects. `/core` must work with nothing beside it; the root entry
-// works with the packed `js` packages of the sibling checkout, which must be built. Each of `/react`, `/vue`, `/solid`
+// works with the packed `js` packages of the sibling checkout, which must be built. Each of `/react`, `/preact`, `/vue`, `/solid`
 // and `/svelte` works with only its own framework there.
 //
 //   npm run build && npm run check:packed
@@ -187,6 +187,15 @@ export const nowhere = () => LINK({ to: '/nope' });
       `import { createElement as h, Fragment } from 'react';
 import { renderToString } from 'react-dom/server';
 const router = make(() => h(Fragment, null, h(Link<'/'>, { to: '/' }, 'A'), h(Outlet)));
+await router.ready();
+expectHtml(renderToString(h(RouterView, { router })));`,
+      wrong.replaceAll('LINK', 'Link'),
+    ],
+    preact: [
+      at('preact', 'preact-render-to-string'),
+      `import { createElement as h, Fragment } from 'preact/compat';
+import { renderToString } from 'preact-render-to-string';
+const router = make(() => h(Fragment, null, h(Link<'/'>, { to: '/' }, 'A'), h(Outlet, null)));
 await router.ready();
 expectHtml(renderToString(h(RouterView, { router })));`,
       wrong.replaceAll('LINK', 'Link'),

@@ -30,11 +30,11 @@ const alias = Object.entries({
 const own = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 alias.push(
   { find: /^#anchor$/, replacement: own('src/anchor.tsx') },
-  { find: /^@brishstack\/router\/(core|react|vue|solid|svelte)$/, replacement: own('src/$1/index.ts') },
+  { find: /^@brishstack\/router\/(core|react|preact|vue|solid|svelte)$/, replacement: own('src/$1/index.ts') },
 );
 
 const SOLID = /\/(shop|frameworks|first)\/solid\.tsx$/;
-const REACT = /\/(frameworks|first)\/react\.tsx$/;
+const REACT = /\/(frameworks|first)\/p?react\.tsx$/;
 const compile = brishstack();
 const ours = {
   ...compile,
@@ -68,6 +68,8 @@ export default defineConfig({
   // Compiles the JSX of the test files with the compiler's own plugin, and that of Solid, Svelte and Vue with theirs.
   plugins: plugins(),
   resolve: { alias },
+  // Found one after the other while tests run, there would be two copies of Preact.
+  optimizeDeps: { include: ['preact', 'preact/compat', 'preact/compat/client', 'preact/jsx-dev-runtime'] },
   // Vue asks every app to say these.
   define: {
     __VUE_OPTIONS_API__: true,

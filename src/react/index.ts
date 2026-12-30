@@ -53,7 +53,7 @@ export function RouterView({ router, afterMove }: RouterViewProps): ReactNode {
   useEffect(() => (afterMove === false ? undefined : afterMoves(router, afterMove)), [router]);
   // One object for each state, so that everything drawn together reads the same one.
   const place = useMemo(() => ({ router: { ...router, state } as unknown as Live, at: 0 }), [router, state]);
-  return createElement(Place.Provider, { value: place }, createElement(Outlet));
+  return createElement(Place.Provider, { value: place }, createElement(Outlet, null));
 }
 
 /** Draws the route inside this one, in the view of its parent. */
@@ -67,7 +67,7 @@ export function Outlet(): ReactNode {
     !view || typeof view === 'string' || typeof view === 'number' || isValidElement(view)
       ? (view as ReactNode)
       : createElement(view as ComponentType<object>, { data, params, search, error, retry: router.reload } as object);
-  const view = match.view === undefined ? createElement(Outlet) : draw(match.view, match.error);
+  const view = match.view === undefined ? createElement(Outlet, null) : draw(match.view, match.error);
   return createElement(
     Place.Provider,
     // A view stays while its route does. Only what it gets changes.
