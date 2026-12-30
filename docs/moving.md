@@ -11,6 +11,35 @@ const next = new URLSearchParams(location.search).get('next');
 router.visit(next ?? '/');
 ```
 
+```tsx live height=230
+import { createRouter, memory, RouterView, route, useRouter, type ViewProps } from '@brishstack/router';
+
+function Order(props: ViewProps<'/orders/:id', unknown, { page: number }>) {
+  const router = useRouter();
+  const next = () =>
+    router.go('/orders/:id', { params: { id: Number(props.params.id) + 1 }, search: { page: props.search.page } });
+  return (
+    <div class="grid w-full max-w-md gap-4">
+      <p class="font-mono text-sm text-quiet">{router.state.location.href}</p>
+      <p class="text-xl font-semibold">Order {props.params.id}</p>
+      <div class="flex gap-2">
+        <button type="button" class="btn btn-outline" disabled={router.state.position === 0} onClick={() => router.back()}>Back</button>
+        <button type="button" class="btn btn-primary" onClick={next}>Next order</button>
+      </div>
+    </div>
+  );
+}
+
+const router = createRouter({
+  history: memory('/orders/42?page=2'),
+  routes: [route('/orders/:id', { view: Order, search: (q) => ({ page: Number(q.get('page') ?? 1) }) })],
+});
+
+export default () => <RouterView router={router} afterMove={false} />;
+```
+
+The examples here keep their address in memory, so that they leave the address and the focus of this page alone. In your app, leave out `history` and `afterMove`.
+
 | | Does |
 | --- | --- |
 | `go(path, …)` | opens a path as it is written in the routes; TypeScript checks it |
@@ -52,7 +81,59 @@ const unblock = router.block(
 );
 ```
 
-While the first function says true, every move to another page asks the second one, Back included. It gives true to leave, or a promise of it. Without a second function people stay. A change of only the query or the hash does not ask, and neither does going from one address that no route has to another.
+Change the note, then press Teas:
+
+```tsx live height=260
+import { onCleanup, Show, signal } from '@brishstack/js';
+import { createRouter, Link, memory, RouterView, route, useRouter } from '@brishstack/router';
+
+function Note() {
+  const router = useRouter();
+  const [text, setText] = signal('Two bags of Assam');
+  const [saved, setSaved] = signal(text());
+  const [answer, setAnswer] = signal<((leave: boolean) => void) | undefined>(undefined);
+
+  onCleanup(
+    router.block(
+      () => text() !== saved(),
+      () => new Promise<boolean>((done) => setAnswer(() => done)),
+    ),
+  );
+  const say = (leave: boolean) => {
+    answer()?.(leave);
+    setAnswer(undefined);
+  };
+
+  return (
+    <div class="grid w-full max-w-md gap-4">
+      <Link to="/teas" class="underline">Teas</Link>
+      <label class="label grid gap-1.5">
+        Note
+        <input class="input" value={text()} onInput={(event) => setText(event.currentTarget.value)} />
+      </label>
+      <Show when={answer()} fallback={<button type="button" class="btn btn-primary" onClick={() => setSaved(text())}>Save</button>}>
+        <div class="flex flex-wrap items-center gap-2" role="alert">
+          Leave without saving?
+          <button type="button" class="btn btn-primary btn-sm" onClick={() => say(false)}>Stay</button>
+          <button type="button" class="btn btn-outline btn-sm" onClick={() => say(true)}>Leave</button>
+        </div>
+      </Show>
+    </div>
+  );
+}
+
+const router = createRouter({
+  history: memory('/note'),
+  routes: [
+    route('/note', { view: Note }),
+    route('/teas', { view: () => <p>The teas. <Link to="/note" class="underline">Back to the note</Link></p> }),
+  ],
+});
+
+export default () => <RouterView router={router} afterMove={false} />;
+```
+
+`onCleanup` stops the question when the page is gone. While the first function says true, every move to another page asks the second one, Back included. It gives true to leave, or a promise of it. Without a second function people stay. A change of only the query or the hash does not ask, and neither does going from one address that no route has to another.
 
 It asks when a move begins, and again just before the next page shows when someone typed after that. A yes to the first question is enough for the whole move.
 

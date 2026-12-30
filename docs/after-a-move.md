@@ -22,6 +22,30 @@ On arriving at another page:
 | Screen readers | hear the title, or else the `<h1>` |
 | Scroll | goes to the top, or to the `#section`. With Back and Forward, to where the page was |
 
+This example has a page of its own, so nothing is turned off. Scroll down in it and press the link at its end. The next page starts at the top, and its heading has the focus:
+
+```tsx live=frame height=320
+import { createRouter, Link, memory, RouterView, route } from '@brishstack/router';
+
+const Page = (props: { name: string; to: '/' | '/garden'; link: string }) => (
+  <main class="grid gap-6 p-6">
+    <h1 class="text-2xl font-semibold focus:outline-2 focus:outline-offset-4 focus:outline-primary">{props.name}</h1>
+    <p class="h-96">Scroll down …</p>
+    <Link to={props.to} class="underline">{props.link}</Link>
+  </main>
+);
+
+const router = createRouter({
+  history: memory('/'),
+  routes: [
+    route('/', { view: () => <Page name="Teas" to="/garden" link="To the garden" />, title: 'Teas' }),
+    route('/garden', { view: () => <Page name="The garden" to="/" link="To the teas" />, title: 'The garden' }),
+  ],
+});
+
+export default () => <RouterView router={router} />;
+```
+
 - A change of only query values does not scroll, and the focus stays where it is. Only when what had the focus, or was clicked, is drawn anew and so is gone, the page gets the focus and is announced, as after a move. The title follows.
 - A link to a `#section` of the same page scrolls there and takes the focus along, as in any page.
 - The first page is left alone. It only gets its title, goes to its `#section`, and after a reload to where it was. When it has been scrolled already, which can happen with a page [from a server](server.md), it stays there.

@@ -54,6 +54,11 @@ render(() => <RouterView router={router} />, document.body);
 - [After a move: focus, title, scroll](docs/after-a-move.md)
 - [On a server](docs/server.md)
 - [A plain page, or any framework](docs/any-framework.md)
+- [Sign-in and rights](docs/sign-in.md)
+- [Recipes](docs/recipes.md)
+- [Testing](docs/testing.md)
+- [Coming from React Router](docs/from-react-router.md)
+- [When something does not work](docs/not-working.md)
 
 ## Size
 

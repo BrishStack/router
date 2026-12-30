@@ -22,6 +22,76 @@ route('/orders/:id', {
 });
 ```
 
+Try it. The first tea takes a second, the second one has a mistake, and the third is not there:
+
+```tsx live height=300
+import { createRouter, type ErrorProps, Link, memory, notFound, Outlet, RouterView, route, useRouter, type ViewProps } from '@brishstack/router';
+
+const teas: Record<string, string> = { assam: 'Strong and malty.', sencha: 'Fresh and grassy.' };
+let broken = true;
+
+async function getTea(id: string) {
+  await new Promise((done) => setTimeout(done, 1000)); // a slow server
+  if (id === 'sencha' && broken) {
+    broken = false; // it works the second time
+    throw new Error('The server said 503');
+  }
+  if (!teas[id]) throw notFound();
+  return { name: id, about: teas[id] };
+}
+
+function Shell() {
+  const router = useRouter();
+  return (
+    <div class="grid w-full max-w-md gap-4">
+      <nav class="flex gap-4 underline">
+        <Link to="/teas/:id" params={{ id: 'assam' }}>Assam</Link>
+        <Link to="/teas/:id" params={{ id: 'sencha' }}>Sencha</Link>
+        <Link to="/teas/:id" params={{ id: 'coffee' }}>Coffee</Link>
+      </nav>
+      <div class="card min-h-24 gap-2 p-4" aria-busy={String(router.state.status === 'loading')}>
+        <Outlet />
+      </div>
+    </div>
+  );
+}
+const Tea = (props: ViewProps<'/teas/:id', { name: string; about: string }>) => (
+  <p><b class="capitalize">{props.data.name}</b>: {props.data.about}</p>
+);
+const Failed = (props: ErrorProps) => (
+  <>
+    <p class="text-danger-text">{(props.error as Error).message}</p>
+    <button type="button" class="btn btn-outline btn-sm w-fit" onClick={props.retry}>Try again</button>
+  </>
+);
+
+const router = createRouter({
+  history: memory('/'),
+  routes: [
+    route('/', {
+      view: Shell,
+      children: [
+        route('/', { view: () => <p>Choose a tea.</p> }),
+        route('/teas/:id', {
+          view: Tea,
+          load: ({ params }) => getTea(params.id),
+          pending: () => <p>Loading …</p>,
+          error: Failed,
+        }),
+        route('/*rest', { before: () => { throw notFound(); } }),
+      ],
+    }),
+  ],
+  notFound: { view: () => <p>We have no such tea.</p> },
+});
+
+export default () => <RouterView router={router} afterMove={false} />;
+```
+
+The old page stays for half a second, then `Loading …` takes its place. The menu around it is there all the time.
+
+The examples here keep their address in memory, so that they leave the address and the focus of this page alone. In your app, leave out `history` and `afterMove`.
+
 Params are decoded, so one from a link can hold `../` or `?`. Encode it, as here, when you put it in another address.
 
 What `load` gives is `data` in the match, next to `view`. The old page stays until the new one is ready, and the address changes together with the page.
@@ -84,6 +154,44 @@ The file can bring `view`, `load`, `title` and `error`. It loads once, and again
 
 ```ts
 link.addEventListener('pointerenter', () => router.preload('/orders/:id', { params: { id: 42 } }));
+```
+
+Point at each link for a second, and then press it:
+
+```tsx live height=210
+import { signal } from '@brishstack/js';
+import { createRouter, Link, memory, Outlet, RouterView, route } from '@brishstack/router';
+
+const [loads, setLoads] = signal(0);
+const slow = async () => {
+  setLoads(loads() + 1);
+  await new Promise((done) => setTimeout(done, 1000));
+};
+
+const router = createRouter({
+  history: memory('/'),
+  routes: [
+    route('/', {
+      view: () => (
+        <div class="grid w-full max-w-md gap-4">
+          <nav class="flex gap-4 underline">
+            <Link to="/soon" preload>Gets ready first</Link>
+            <Link to="/later">Starts at the click</Link>
+          </nav>
+          <p class="card p-4"><Outlet /></p>
+          <p class="text-sm text-quiet">Loaded so far: {loads()}</p>
+        </div>
+      ),
+      children: [
+        route('/', { view: 'Home' }),
+        route('/soon', { view: 'This one was ready.', load: slow }),
+        route('/later', { view: 'This one took a second.', load: slow }),
+      ],
+    }),
+  ],
+});
+
+export default () => <RouterView router={router} afterMove={false} />;
 ```
 
 In BrishStack: `<Link preload>`. It runs `before` and `load` and keeps the result for 30 seconds, for one visit. It changes nothing on the page. When it fails, opening the page tries again, also when the page had opened already.

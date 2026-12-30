@@ -10,6 +10,48 @@
 | `router.listen(element)` | makes [ordinary links](moving.md#ordinary-links) open their pages |
 | `afterMove(router)` | [focus, title, scroll and screen readers](after-a-move.md) |
 
+All of it in one small example. It makes its elements itself, and no framework helps it:
+
+```ts live height=230
+import { createRouter, memory, route } from '@brishstack/router/core';
+
+const router = createRouter({
+  history: memory('/teas/assam'), // in your app, leave this out
+  routes: [
+    route('/', { view: () => 'Welcome' }),
+    route('/teas/:id', { view: (id: string) => `A cup of ${id}` }),
+  ],
+});
+
+export default () => {
+  const page = document.createElement('p');
+  page.className = 'text-xl font-semibold';
+
+  const draw = () => {
+    const match = router.state.matches.at(-1);
+    page.textContent = match ? (match.view as (id?: string) => string)(match.params.id) : 'Nothing here';
+  };
+  router.subscribe(draw);
+  draw();
+
+  const buttons = ['/', '/teas/assam', '/teas/sencha', '/nowhere'].map((address) => {
+    const button = document.createElement('button');
+    button.className = 'btn btn-outline btn-sm font-mono';
+    button.textContent = address;
+    button.onclick = () => router.visit(address);
+    return button;
+  });
+  const row = document.createElement('div');
+  row.className = 'flex flex-wrap gap-2';
+  row.append(...buttons);
+
+  const app = document.createElement('div');
+  app.className = 'grid gap-4';
+  app.append(page, row);
+  return app;
+};
+```
+
 ## On a plain page
 
 No build is needed. A browser finds the package with an import map:
