@@ -56,7 +56,7 @@ render(() => <RouterView router={router} />, document.body);
 - [Pages and links in BrishStack](docs/pages.md)
 - [After a move: focus, title, scroll](docs/after-a-move.md)
 - [On a server](docs/server.md)
-- [A plain page, or any framework](docs/any-framework.md)
+- [A page without a framework](docs/plain-page.md), and [any framework](docs/any-framework.md)
 - [Sign-in and rights](docs/sign-in.md)
 - [Recipes](docs/recipes.md)
 - [Testing](docs/testing.md)

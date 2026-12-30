@@ -6,7 +6,7 @@ You can write the routes of an app as tags. They are the same routes, in another
 import { Link, Outlet, Route, Router } from '@brishstack/router';
 import { render } from '@brishstack/web';
 
-const Shell = () => (
+const Layout = () => (
   <main>
     <Link to="/">Home</Link> <Link to="/teas/:id" params={{ id: 'assam' }}>Assam</Link>
     <Outlet />
@@ -15,7 +15,7 @@ const Shell = () => (
 
 const App = () => (
   <Router notFound={{ view: () => <h1>There is no such page</h1> }}>
-    <Route path="/" view={Shell}>
+    <Route path="/" view={Layout}>
       <Route path="/" view={Home} title="Home" />
       <Route
         path="/teas/:id"
@@ -34,7 +34,7 @@ Try it:
 ```tsx live height=240
 import { Link, memory, Outlet, Route, Router } from '@brishstack/router';
 
-const Shell = () => (
+const Layout = () => (
   <div class="grid w-full max-w-md gap-4">
     <nav class="flex gap-4">
       <Link to="/" class="underline aria-[current]:font-semibold aria-[current]:no-underline">Home</Link>
@@ -49,7 +49,7 @@ const Shell = () => (
 
 export default () => (
   <Router history={memory('/')} afterMove={false}>
-    <Route path="/" view={Shell}>
+    <Route path="/" view={Layout}>
       <Route path="/" view={() => <p>Tea, sorted.</p>} />
       <Route path="/teas/:id" view={(props) => <p>A cup of {props.params.id}.</p>} />
     </Route>

@@ -33,8 +33,8 @@ alias.push(
   { find: /^@brishstack\/router\/(core|react|vue|solid|svelte)$/, replacement: own('src/$1/index.ts') },
 );
 
-const SOLID = /\/(shop|frameworks)\/solid\.tsx$/;
-const REACT = /\/frameworks\/react\.tsx$/;
+const SOLID = /\/(shop|frameworks|first)\/solid\.tsx$/;
+const REACT = /\/(frameworks|first)\/react\.tsx$/;
 const compile = brishstack();
 const ours = {
   ...compile,

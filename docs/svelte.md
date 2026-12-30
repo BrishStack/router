@@ -1,25 +1,91 @@
 # Svelte
 
-Everything the router does, drawn by Svelte: `Router`, `Route`, `RouterView`, `Outlet`, `Link` and `useRouter`. The import brings the rest too, such as `createRouter` and `redirect`.
+Pages, links and data for a Svelte app. You write the pages as Svelte components, and the routes as tags.
 
-```sh
+## 1. Install
+
+In your Svelte app:
+
+```sh tab=npm
 npm install @brishstack/router
 ```
 
-## A whole app
+```sh tab=pnpm
+pnpm add @brishstack/router
+```
 
-```svelte App.svelte from=frameworks/svelte/App.svelte check=no
+```sh tab=yarn
+yarn add @brishstack/router
+```
+
+```sh tab=bun
+bun add @brishstack/router
+```
+
+It needs Svelte 5, and brings nothing else along. Is it a SvelteKit app? Then use the router that Kit has.
+
+## 2. Make two pages
+
+This is a whole app, of four small files. Copy them, and press the links:
+
+```svelte tab=App.svelte src/App.svelte from=frameworks/svelte/first/App.svelte check=no
 <script lang="ts">
 import { Route, Router } from '@brishstack/router/svelte';
-import { getTea } from '../tea.js';
-import Failed from './Failed.svelte';
 import Home from './Home.svelte';
-import Shell from './Shell.svelte';
+import Layout from './Layout.svelte';
 import TeaPage from './TeaPage.svelte';
 </script>
 
+<Router>
+  <Route path="/" view={Layout}>
+    <Route path="/" view={Home} title="Home" />
+    <Route path="/teas/:id" view={TeaPage} title="A tea" />
+  </Route>
+</Router>
+```
+
+```svelte tab=Layout.svelte src/Layout.svelte from=frameworks/svelte/first/Layout.svelte check=no
+<script lang="ts">
+import { Link, Outlet } from '@brishstack/router/svelte';
+</script>
+
+<nav>
+  <Link to="/">Home</Link>
+  <Link to="/teas/:id" params={{ id: 'assam' }}>Assam</Link>
+</nav>
+<Outlet />
+```
+
+```svelte tab=Home.svelte src/Home.svelte from=frameworks/svelte/first/Home.svelte check=no
+<h1>Tea, sorted</h1>
+```
+
+```svelte tab=TeaPage.svelte src/TeaPage.svelte from=frameworks/svelte/first/TeaPage.svelte check=no
+<script lang="ts">
+import type { ViewProps } from '@brishstack/router/svelte';
+
+const { params }: ViewProps<'/teas/:id'> = $props();
+</script>
+
+<h1>A cup of {params.id}</h1>
+```
+
+The address changes, Back works, and the page is not loaded again.
+
+| Tag | Does |
+| --- | --- |
+| `<Router>` | holds the routes, and draws the page that is open |
+| `<Route>` | says which address shows which component. A route inside another one shows inside its page |
+| `<Outlet>` | the place for the page inside, here in `Layout` |
+| `<Link>` | goes to a page. `:id` in the path is a part that changes, and `params` fills it in |
+
+## 3. Load data before a page shows
+
+Give the route a `load`. The page opens when the data is there. When loading fails, the `error` page shows:
+
+```svelte tab=App.svelte src/App.svelte from=frameworks/svelte/App.svelte mark=1,6-7 check=no
 <Router error={Failed} notFound={{ view: 'There is no such page' }}>
-  <Route path="/" view={Shell}>
+  <Route path="/" view={Layout}>
     <Route path="/" view={Home} title="Home" />
     <Route
       path="/teas/:id"
@@ -31,26 +97,10 @@ import TeaPage from './TeaPage.svelte';
 </Router>
 ```
 
-```svelte Shell.svelte from=frameworks/svelte/Shell.svelte check=no
-<script lang="ts">
-import { Link, Outlet, useRouter } from '@brishstack/router/svelte';
-
-const router = useRouter();
-</script>
-
-<nav>
-  <Link to="/">Home</Link>
-  <Link to="/teas/:id" params={{ id: 'assam' }}>Assam</Link>
-</nav>
-<main aria-busy={router.state.status === 'loading'}>
-  <Outlet />
-</main>
-```
-
-```svelte TeaPage.svelte from=frameworks/svelte/TeaPage.svelte check=no
+```svelte tab=TeaPage.svelte src/TeaPage.svelte from=frameworks/svelte/TeaPage.svelte check=no
 <script lang="ts">
 import type { ViewProps } from '@brishstack/router/svelte';
-import type { Tea } from '../tea.js';
+import type { Tea } from './tea.js';
 
 const { data }: ViewProps<'/teas/:id', Tea> = $props();
 </script>
@@ -59,7 +109,7 @@ const { data }: ViewProps<'/teas/:id', Tea> = $props();
 <p>From {data.origin}</p>
 ```
 
-```svelte Failed.svelte from=frameworks/svelte/Failed.svelte check=no
+```svelte tab=Failed.svelte src/Failed.svelte from=frameworks/svelte/Failed.svelte check=no
 <script lang="ts">
 import type { ErrorProps } from '@brishstack/router/svelte';
 
@@ -70,26 +120,45 @@ const { retry }: ErrorProps = $props();
 <button type="button" onclick={retry}>Try again</button>
 ```
 
-`Home.svelte` holds an `<h1>`, and `getTea` in `tea.ts` asks your server with `fetch`. Start it as every Svelte app:
+```ts tab=tea.ts src/tea.ts from=frameworks/tea.ts check=no
+export type Tea = { name: string; origin: string };
 
-```ts main.ts check=no
-import { mount } from 'svelte';
-import App from './App.svelte';
-
-mount(App, { target: document.getElementById('app')! });
+export async function getTea(id: string, signal: AbortSignal): Promise<Tea> {
+  const answer = await fetch(`/api/teas/${encodeURIComponent(id)}`, { signal });
+  if (!answer.ok) throw new Error(`The server said ${answer.status}`);
+  return answer.json();
+}
 ```
 
-This app is a file of our tests, which run it in Chromium, Firefox and WebKit.
+In `App.svelte`, import `Failed` and `getTea` too. `getTea` stands for your own `fetch`. Without a server for it you see the `Failed` page, and that is right.
 
-- `Shell` holds the menu. The page that is open stands where its `Outlet` is.
-- `load` gets the data before the page shows. When it fails, the `error` view shows, and `retry` tries again.
-- Focus, title, scroll and a word to screen readers are [done for you](after-a-move.md). `<Router afterMove={false}>` turns them off.
+- What `load` gives is the `data` of the page.
+- `retry` loads again.
+- `notFound` shows for an address that no route has.
 
-`<Route>` takes the [options of a route](routes.md#options-of-a-route), and `<Router>` those of `createRouter`, such as `base`.
+[More about loading](loading.md)
 
-## Checked links, and a router outside the pages
+## How do I …
 
-Write the routes as objects, and TypeScript knows every path. Your other code can use the router too:
+At the top of the script, `const router = useRouter()`. Its `state` is live in the page, in `$derived` and in `$effect`. Then:
+
+| I want to | Write |
+| --- | --- |
+| open a page from my code | `router.go('/teas/:id', { params: { id: 'assam' } })` |
+| go back | `router.back()` |
+| show which link is open | CSS: `nav a[aria-current] { font-weight: bold }` |
+| show that a page is loading | `router.state.status === 'loading'` |
+| read `?sort=price` | `<Route search={(query) => ({ sort: query.get('sort') })} … />`. The page then gets `search.sort` |
+| load the code of a page later | `const reports = async () => ({ view: (await import('./Reports.svelte')).default })`, and `<Route path="/reports" lazy={reports} />` |
+| ask before unsaved work is lost | `onDestroy(router.block(() => changed))`. [Unsaved work](moving.md#unsaved-work) |
+| open a page only after sign-in | [`before`](sign-in.md) |
+| draw pages on a server | [On a server](server.md#with-another-framework) |
+
+Focus, title, scroll and a word to screen readers are [done for you](after-a-move.md). `<Router afterMove={false}>` turns them off.
+
+## Find wrong links while you type
+
+Write the same routes as objects, in a file of their own. TypeScript then knows every path, and code outside the pages can use the router too:
 
 ```ts router.ts check=no
 import { createRouter, route } from '@brishstack/router/svelte';
@@ -97,16 +166,16 @@ import { createRouter, route } from '@brishstack/router/svelte';
 export const router = createRouter({
   routes: [
     route('/', {
-      view: Shell,
+      view: Layout,
       children: [
         route('/', { view: Home, title: 'Home' }),
-        route('/teas/:id', { load: ({ params, signal }) => getTea(params.id, signal), view: TeaPage }),
+        route('/teas/:id', { view: TeaPage, title: 'A tea' }),
       ],
     }),
   ],
-  error: Failed,
 });
 
+// Tells `Link` and `useRouter` about these routes.
 declare module '@brishstack/router/svelte' {
   interface Register {
     router: typeof router;
@@ -114,38 +183,10 @@ declare module '@brishstack/router/svelte' {
 }
 ```
 
-Then draw `<RouterView router={router} />` in place of `<Router>`. Now a wrong path in a `Link` is a mistake. [Tags or objects?](components.md#tags-or-objects)
+Draw `<RouterView router={router} />` in place of `<Router>`. The pages stay as they are. [Tags or objects?](components.md#tags-or-objects)
 
-## On a server
+## Good to know
 
-Use objects, and make [a new router for each request](server.md). Wait for `ready()`, then draw:
-
-```ts check=no
-import { memory, pageData, RouterView } from '@brishstack/router/svelte';
-import { render } from 'svelte/server';
-
-const router = makeRouter({ history: memory(request.url) });
-await router.ready();
-const { body } = await render(RouterView, { props: { router } });
-const data = pageData(router);
-```
-
-In the browser, start from the data that came with the page:
-
-```ts check=no
-import { RouterView } from '@brishstack/router/svelte';
-import { hydrate } from 'svelte';
-
-const router = makeRouter({ data: document.querySelector('script#data')?.textContent });
-await router.ready();
-hydrate(RouterView, { target: document.getElementById('app')!, props: { router } });
-```
-
-## What to know
-
-- **A view is a component**, and gets `data`, `params` and `search` with `$props()`. A snippet cannot be a view.
-- **`useRouter()`** gives the router. Its `state` is live in the page, in `$derived` and in `$effect`. Call it at the top of the script.
-- **Put only `<Route>` inside `<Router>`.** Svelte would draw anything else beside the page, and the router cannot stop it.
+- Put only `<Route>` inside `<Router>`. Svelte would draw anything else beside the page, and the router cannot stop it.
+- A page is a component. A snippet cannot be one.
 - Handlers have Svelte's names: `<Link to="/" onclick={…}>`.
-- **Unsaved work:** `onDestroy(router.block(() => text !== ''))`. [Unsaved work](moving.md#unsaved-work)
-- It needs Svelte 5. For an app made with SvelteKit, use the router that Kit has.

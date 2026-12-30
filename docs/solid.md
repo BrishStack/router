@@ -1,59 +1,85 @@
 # Solid
 
-Everything the router does, drawn by Solid: `Router`, `Route`, `RouterView`, `Outlet`, `Link` and `useRouter`. The import brings the rest too, such as `createRouter` and `redirect`.
+Pages, links and data for a Solid app. You write the pages as Solid components, and the routes as tags.
 
-```sh
+## 1. Install
+
+In your Solid app:
+
+```sh tab=npm
 npm install @brishstack/router
 ```
 
-## A whole app
+```sh tab=pnpm
+pnpm add @brishstack/router
+```
 
-```tsx App.tsx from=frameworks/solid.tsx check=no
-import { type ErrorProps, Link, Outlet, Route, Router, useRouter, type ViewProps } from '@brishstack/router/solid';
+```sh tab=yarn
+yarn add @brishstack/router
+```
 
-type Tea = { name: string; origin: string };
+```sh tab=bun
+bun add @brishstack/router
+```
 
-function Shell() {
-  const router = useRouter();
-  return (
-    <>
-      <nav>
-        <Link to="/">Home</Link>{' '}
-        <Link to="/teas/:id" params={{ id: 'assam' }}>
-          Assam
-        </Link>
-      </nav>
-      <main aria-busy={router.state.status === 'loading' ? 'true' : 'false'}>
-        <Outlet />
-      </main>
-    </>
-  );
-}
+It needs Solid 2, with `solid-js` and `@solidjs/web`, and brings nothing else along.
+
+## 2. Make two pages
+
+This is a whole app. Copy it, and press the links:
+
+```tsx App.tsx from=frameworks/first/solid.tsx check=no
+import { Link, Outlet, Route, Router, type ViewProps } from '@brishstack/router/solid';
+
+// Around every page. The page that is open stands where <Outlet /> is.
+const Layout = () => (
+  <>
+    <nav>
+      <Link to="/">Home</Link>{' '}
+      <Link to="/teas/:id" params={{ id: 'assam' }}>
+        Assam
+      </Link>
+    </nav>
+    <Outlet />
+  </>
+);
 const Home = () => <h1>Tea, sorted</h1>;
-const TeaPage = (props: ViewProps<'/teas/:id', Tea>) => (
-  <>
-    <h1>{props.data.name}</h1>
-    <p>From {props.data.origin}</p>
-  </>
-);
-const Failed = (props: ErrorProps) => (
-  <>
-    <h1>That did not work</h1>
-    <button type="button" onClick={props.retry}>
-      Try again
-    </button>
-  </>
-);
-
-async function getTea(id: string, signal: AbortSignal): Promise<Tea> {
-  const answer = await fetch(`/api/teas/${encodeURIComponent(id)}`, { signal });
-  if (!answer.ok) throw new Error(`The server said ${answer.status}`);
-  return answer.json();
-}
+const TeaPage = (props: ViewProps<'/teas/:id'>) => <h1>A cup of {props.params.id}</h1>;
 
 export const App = () => (
+  <Router>
+    <Route path="/" view={Layout}>
+      <Route path="/" view={Home} title="Home" />
+      <Route path="/teas/:id" view={TeaPage} title="A tea" />
+    </Route>
+  </Router>
+);
+```
+
+```tsx main.tsx check=no
+import { render } from '@solidjs/web';
+import { App } from './App';
+
+render(() => <App />, document.getElementById('root')!);
+```
+
+The address changes, Back works, and the page is not loaded again.
+
+| Tag | Does |
+| --- | --- |
+| `<Router>` | holds the routes, and draws the page that is open |
+| `<Route>` | says which address shows which component. A route inside another one shows inside its page |
+| `<Outlet>` | the place for the page inside, here in `Layout` |
+| `<Link>` | goes to a page. `:id` in the path is a part that changes, and `params` fills it in |
+
+## 3. Load data before a page shows
+
+Give the route a `load`. The page opens when the data is there. When loading fails, the `error` page shows:
+
+```tsx tab=App App.tsx from=frameworks/solid.tsx mark=2,7-8 check=no
+export const App = () => (
   <Router error={Failed} notFound={{ view: () => <h1>There is no such page</h1> }}>
-    <Route path="/" view={Shell}>
+    <Route path="/" view={Layout}>
       <Route path="/" view={Home} title="Home" />
       <Route
         path="/teas/:id"
@@ -66,24 +92,65 @@ export const App = () => (
 );
 ```
 
-```tsx main.tsx check=no
-import { render } from '@solidjs/web';
-import { App } from './App';
-
-render(() => <App />, document.getElementById('app')!);
+```tsx tab=TeaPage App.tsx from=frameworks/solid.tsx check=no
+const TeaPage = (props: ViewProps<'/teas/:id', Tea>) => (
+  <>
+    <h1>{props.data.name}</h1>
+    <p>From {props.data.origin}</p>
+  </>
+);
 ```
 
-This app is a file of our tests, which run it in Chromium, Firefox and WebKit.
+```tsx tab=Failed App.tsx from=frameworks/solid.tsx check=no
+const Failed = (props: ErrorProps) => (
+  <>
+    <h1>That did not work</h1>
+    <button type="button" onClick={props.retry}>
+      Try again
+    </button>
+  </>
+);
+```
 
-- `Shell` holds the menu. The page that is open stands where its `Outlet` is.
-- `load` gets the data before the page shows. When it fails, the `error` view shows, and `retry` tries again.
-- Focus, title, scroll and a word to screen readers are [done for you](after-a-move.md). `<Router afterMove={false}>` turns them off.
+```ts tab=tea.ts src/tea.ts from=frameworks/tea.ts check=no
+export type Tea = { name: string; origin: string };
 
-`<Route>` takes the [options of a route](routes.md#options-of-a-route), and `<Router>` those of `createRouter`, such as `base`.
+export async function getTea(id: string, signal: AbortSignal): Promise<Tea> {
+  const answer = await fetch(`/api/teas/${encodeURIComponent(id)}`, { signal });
+  if (!answer.ok) throw new Error(`The server said ${answer.status}`);
+  return answer.json();
+}
+```
 
-## Checked links, and a router outside the pages
+Import what is new at the top of `App.tsx`: `ErrorProps` from the router, and `getTea` and `Tea` from `./tea`. `getTea` stands for your own `fetch`. Without a server for it you see the `Failed` page, and that is right.
 
-Write the routes as objects, and TypeScript knows every path. Your other code can use the router too:
+- What `load` gives is the `data` of the page.
+- `retry` loads again.
+- `notFound` shows for an address that no route has.
+
+[More about loading](loading.md)
+
+## How do I …
+
+In a component, `const router = useRouter()`. Its `state` is live in JSX, a memo or an effect. Then:
+
+| I want to | Write |
+| --- | --- |
+| open a page from my code | `router.go('/teas/:id', { params: { id: 'assam' } })` |
+| go back | `router.back()` |
+| show which link is open | CSS: `nav a[aria-current] { font-weight: bold }` |
+| show that a page is loading | `router.state.status === 'loading'` |
+| read `?sort=price` | `<Route search={(query) => ({ sort: query.get('sort') })} … />`. The page then gets `search.sort` |
+| load the code of a page later | `<Route path="/reports" lazy={() => import('./Reports')} />`. The file has `export const view = Reports` |
+| ask before unsaved work is lost | `onCleanup(router.block(() => changed()))`. [Unsaved work](moving.md#unsaved-work) |
+| open a page only after sign-in | [`before`](sign-in.md) |
+| draw pages on a server | [On a server](server.md#with-another-framework) |
+
+Focus, title, scroll and a word to screen readers are [done for you](after-a-move.md). `<Router afterMove={false}>` turns them off.
+
+## Find wrong links while you type
+
+Write the same routes as objects, in a file of their own. TypeScript then knows every path, and code outside the pages can use the router too:
 
 ```ts router.ts check=no
 import { createRouter, route } from '@brishstack/router/solid';
@@ -91,16 +158,16 @@ import { createRouter, route } from '@brishstack/router/solid';
 export const router = createRouter({
   routes: [
     route('/', {
-      view: Shell,
+      view: Layout,
       children: [
         route('/', { view: Home, title: 'Home' }),
-        route('/teas/:id', { load: ({ params, signal }) => getTea(params.id, signal), view: TeaPage }),
+        route('/teas/:id', { view: TeaPage, title: 'A tea' }),
       ],
     }),
   ],
-  error: Failed,
 });
 
+// Tells `Link` and `useRouter` about these routes.
 declare module '@brishstack/router/solid' {
   interface Register {
     router: typeof router;
@@ -108,39 +175,10 @@ declare module '@brishstack/router/solid' {
 }
 ```
 
-Then draw `<RouterView router={router} />` in place of `<Router>`. Now a wrong path in a `Link` is a mistake. [Tags or objects?](components.md#tags-or-objects)
+Draw `<RouterView router={router} />` in place of `<Router>`. The pages stay as they are. [Tags or objects?](components.md#tags-or-objects)
 
-## On a server
+## Good to know
 
-Use objects, and make [a new router for each request](server.md). Wait for `ready()`, then draw:
-
-```tsx check=no
-import { memory, pageData, RouterView } from '@brishstack/router/solid';
-import { renderToString } from '@solidjs/web';
-
-const router = makeRouter({ history: memory(request.url) });
-await router.ready();
-const html = renderToString(() => <RouterView router={router} />);
-const data = pageData(router);
-```
-
-Put Solid's `generateHydrationScript()` in the `<head>` too.
-
-In the browser, start from the data that came with the page:
-
-```tsx check=no
-import { RouterView } from '@brishstack/router/solid';
-import { hydrate } from '@solidjs/web';
-
-const router = makeRouter({ data: document.querySelector('script#data')?.textContent });
-await router.ready();
-hydrate(() => <RouterView router={router} />, document.getElementById('app')!);
-```
-
-## What to know
-
-- **Do not take `props` apart**, as everywhere in Solid: `props.data.name`. They are live.
-- **`useRouter()`** gives the router. Its `state` is live where Solid follows values: in JSX, a memo or an effect.
-- **Unsaved work:** `onCleanup(router.block(() => text() !== ''))`. [Unsaved work](moving.md#unsaved-work)
-- `load` runs before the page shows. For data that may come later, use Solid's own async memos inside the page.
-- It needs Solid 2, with `solid-js` and `@solidjs/web`.
+- Do not take `props` apart, as everywhere in Solid: write `props.data.name`.
+- Inside `<Router>` only `<Route>` and `<>` can stand.
+- For data that may come after the page, use Solid's own async memos.

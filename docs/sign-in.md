@@ -8,7 +8,7 @@ import { createRouter, Link, memory, Outlet, redirect, RouterView, route, useRou
 
 const [user, setUser] = signal<{ name: string; rights: string[] } | undefined>(undefined);
 
-function Shell() {
+function Layout() {
   const router = useRouter();
   const signOut = () => {
     setUser(undefined);
@@ -55,7 +55,7 @@ const router = createRouter({
   history: memory('/'),
   routes: [
     route('/', {
-      view: Shell,
+      view: Layout,
       children: [
         route('/', { view: () => <p>Welcome. Open your orders.</p> }),
         route('/sign-in', {

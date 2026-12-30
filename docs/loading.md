@@ -40,7 +40,7 @@ async function getTea(id: string) {
   return { name: id, about: teas[id] };
 }
 
-function Shell() {
+function Layout() {
   const router = useRouter();
   return (
     <div class="grid w-full max-w-md gap-4">
@@ -69,7 +69,7 @@ const router = createRouter({
   history: memory('/'),
   routes: [
     route('/', {
-      view: Shell,
+      view: Layout,
       children: [
         route('/', { view: () => <p>Choose a tea.</p> }),
         route('/teas/:id', {

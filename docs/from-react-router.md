@@ -10,7 +10,7 @@ Is your app staying with React? So does [the router](react.md): import from `@br
 const router = createBrowserRouter([
   {
     path: '/',
-    Component: Shell,
+    Component: Layout,
     children: [
       { index: true, Component: Home },
       { path: 'teas/:id', loader: ({ params, request }) => getTea(params.id, request.signal), Component: Tea, ErrorBoundary: Failed },
@@ -28,14 +28,14 @@ function Tea() {
 import { createRouter, type ErrorProps, Outlet, route, type ViewProps } from '@brishstack/router';
 
 declare function getTea(id: string, signal: AbortSignal): Promise<{ name: string }>;
-const Shell = () => <main><Outlet /></main>;
+const Layout = () => <main><Outlet /></main>;
 const Failed = (props: ErrorProps) => <button type="button" onClick={props.retry}>Try again</button>;
 const Tea = (props: ViewProps<'/teas/:id', { name: string }>) => <h1>{props.data.name}</h1>;
 
 const router = createRouter({
   routes: [
     route('/', {
-      view: Shell,
+      view: Layout,
       children: [
         route('/', { view: Home }),
         route('/teas/:id', { load: ({ params, signal }) => getTea(params.id, signal), view: Tea, error: Failed }),

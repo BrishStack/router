@@ -1,4 +1,5 @@
-// The apps of the guides `react.md`, `vue.md`, `solid.md` and `svelte.md`, as a reader would start them.
+// The apps of the guides `react.md`, `vue.md`, `solid.md` and `svelte.md`, as a reader would start them: the first one, which the
+// home page of the site shows too, and the one that loads data.
 import { render } from '@solidjs/web';
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -6,6 +7,13 @@ import { createComponent } from 'solid-js';
 import { mount, unmount } from 'svelte';
 import { afterEach, expect, test, vi } from 'vitest';
 import { createApp } from 'vue';
+import { createComponent as createBrish } from '@brishstack/js';
+import { render as draw } from '@brishstack/web';
+import { App as BrishApp } from '../../docs/frameworks/first/brishstack.js';
+import { App as ReactFirst } from '../../docs/frameworks/first/react.js';
+import { App as SolidFirst } from '../../docs/frameworks/first/solid.js';
+import SvelteFirst from '../../docs/frameworks/svelte/first/App.svelte';
+import VueFirst from '../../docs/frameworks/vue/first/App.vue';
 import { App as ReactApp } from '../../docs/frameworks/react.js';
 import { App as SolidApp } from '../../docs/frameworks/solid.js';
 import SvelteApp from '../../docs/frameworks/svelte/App.svelte';
@@ -20,32 +28,61 @@ afterEach(() => {
   history.replaceState(null, '', start);
 });
 
-test.each<[string, (host: HTMLElement) => () => void]>([
-  [
-    'React',
-    (host) => {
-      const root = createRoot(host);
-      root.render(createElement(ReactApp));
-      return () => root.unmount();
-    },
-  ],
-  [
-    'Vue',
-    (host) => {
-      const app = createApp(VueApp);
-      app.mount(host);
-      return () => app.unmount();
-    },
-  ],
-  ['Solid', (host) => render(() => createComponent(SolidApp, {}), host)],
-  [
-    'Svelte',
-    (host) => {
-      const app = mount(SvelteApp, { target: host });
-      return () => void unmount(app);
-    },
-  ],
-])('the app of the guide for %s', async (_, draw) => {
+const react = (app: typeof ReactApp) => (host: HTMLElement) => {
+  const root = createRoot(host);
+  root.render(createElement(app));
+  return () => root.unmount();
+};
+const vue = (app: typeof VueApp) => (host: HTMLElement) => {
+  const made = createApp(app);
+  made.mount(host);
+  return () => made.unmount();
+};
+const solid = (app: typeof SolidApp) => (host: HTMLElement) => render(() => createComponent(app, {}), host);
+const svelte = (app: typeof SvelteApp) => (host: HTMLElement) => {
+  const made = mount(app, { target: host });
+  return () => void unmount(made);
+};
+type Start = (host: HTMLElement) => () => void;
+
+/** Puts the app on a page, and finds what the tests look at. */
+function open(begin: Start) {
+  history.replaceState(null, '', '/');
+  const host = document.body.appendChild(document.createElement('div'));
+  stop = begin(host);
+  return {
+    host,
+    heading: () => host.querySelector('h1')?.textContent,
+    link: (name: string) => [...host.querySelectorAll('a')].find((a) => a.textContent.trim() === name)!,
+  };
+}
+
+test.each<[string, Start]>([
+  ['BrishStack', (host) => draw(() => createBrish(BrishApp, {}), host)],
+  ['React', react(ReactFirst)],
+  ['Vue', vue(VueFirst)],
+  ['Solid', solid(SolidFirst)],
+  ['Svelte', svelte(SvelteFirst)],
+])('the first app for %s', async (_, begin) => {
+  const warned = vi.spyOn(console, 'warn');
+  const { heading, link } = open(begin);
+  await expect.poll(heading).toBe('Tea, sorted');
+  await expect.poll(() => document.title).toBe('Home');
+  link('Assam').click();
+  await expect.poll(heading).toBe('A cup of assam');
+  await expect.poll(() => document.title).toBe('A tea');
+  expect([location.pathname, link('Assam').getAttribute('aria-current')]).toEqual(['/teas/assam', 'page']);
+  history.back();
+  await expect.poll(heading).toBe('Tea, sorted');
+  expect(warned.mock.calls).toEqual([]);
+});
+
+test.each<[string, Start]>([
+  ['React', react(ReactApp)],
+  ['Vue', vue(VueApp)],
+  ['Solid', solid(SolidApp)],
+  ['Svelte', svelte(SvelteApp)],
+])('the app of the guide for %s', async (_, begin) => {
   const warned = vi.spyOn(console, 'warn');
   let answers = false;
   vi.spyOn(window, 'fetch').mockImplementation(async (address) =>
@@ -53,13 +90,10 @@ test.each<[string, (host: HTMLElement) => () => void]>([
       ? Response.json({ name: `${address}`.split('/').at(-1), origin: 'India' })
       : new Response('', { status: 503 }),
   );
-  history.replaceState(null, '', '/');
-  const host = document.body.appendChild(document.createElement('div'));
-  stop = draw(host);
-  const heading = () => host.querySelector('h1')?.textContent;
+  const { host, heading, link: named } = open(begin);
   await expect.poll(heading).toBe('Tea, sorted');
   await expect.poll(() => document.title).toBe('Home');
-  const link = [...host.querySelectorAll('a')].find((a) => a.textContent.trim() === 'Assam')!;
+  const link = named('Assam');
   link.click();
   await expect.poll(heading).toBe('That did not work');
   answers = true;

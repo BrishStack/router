@@ -300,7 +300,7 @@ import { createRouter, Link, memory, Outlet, RouterView, route, useRouter } from
 
 const slow = () => new Promise((done) => setTimeout(done, 1500));
 
-function Shell() {
+function Layout() {
   const router = useRouter();
   return (
     <div class="grid w-full max-w-md gap-4">
@@ -323,7 +323,7 @@ const router = createRouter({
   pendingAfter: 5000, // no `pending` view before that
   routes: [
     route('/', {
-      view: Shell,
+      view: Layout,
       children: [
         route('/', { view: () => <p>Home</p> }),
         route('/report', { view: () => <p>Here is the report.</p>, load: slow }),

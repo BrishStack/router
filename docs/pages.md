@@ -6,7 +6,7 @@ In a BrishStack app, `RouterView`, `Outlet` and `Link` draw the pages and the li
 import { createRouter, Link, Outlet, RouterView, route } from '@brishstack/router';
 import { render } from '@brishstack/web';
 
-const Shell = () => (
+const Layout = () => (
   <>
     <nav>
       <Link to="/">Home</Link> <Link to="/orders">Orders</Link>
@@ -20,7 +20,7 @@ const Shell = () => (
 const router = createRouter({
   routes: [
     route('/', {
-      view: Shell,
+      view: Layout,
       children: [route('/', { view: Home }), route('/orders', { view: Orders })],
     }),
   ],
@@ -34,7 +34,7 @@ The same, to try:
 ```tsx live height=240
 import { createRouter, Link, memory, Outlet, RouterView, route } from '@brishstack/router';
 
-const Shell = () => (
+const Layout = () => (
   <div class="grid w-full max-w-md gap-4">
     <nav class="flex gap-4">
       <Link to="/" class="underline aria-[current]:font-semibold aria-[current]:no-underline">Home</Link>
@@ -50,7 +50,7 @@ const router = createRouter({
   history: memory('/'),
   routes: [
     route('/', {
-      view: Shell,
+      view: Layout,
       children: [
         route('/', { view: () => <p>Good morning.</p> }),
         route('/orders', { view: () => <p>Three orders are waiting.</p> }),

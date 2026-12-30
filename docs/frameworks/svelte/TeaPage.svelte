@@ -1,6 +1,6 @@
 <script lang="ts">
 import type { ViewProps } from '@brishstack/router/svelte';
-import type { Tea } from '../tea.js';
+import type { Tea } from './tea.js';
 
 const { data }: ViewProps<'/teas/:id', Tea> = $props();
 </script>

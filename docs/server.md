@@ -129,6 +129,89 @@ hydrate(() => <RouterView router={router} />, document.getElementById('app')!);
 - A build for Cloudflare Workers must use the condition `workerd`. Wrangler does. With Vite, set `ssr: { target: 'webworker', resolve: { conditions: ['workerd'] } }`. Without it `Link` fails, because the build takes the part that is for browsers.
 - In a test with a DOM, such as happy-dom or jsdom, `renderToString` leaves links out: there `Link` makes a real element. Test what a server sends in Node without a DOM.
 
+## With another framework
+
+The server above stays the same. Only these lines are other ones. Wait for `ready()` first, on both sides.
+
+On the server:
+
+```tsx tab=React check=no
+import { memory, pageData, RouterView } from '@brishstack/router/react';
+import { renderToString } from 'react-dom/server';
+
+const router = makeRouter({ history: memory(request.url) });
+await router.ready();
+const html = renderToString(<RouterView router={router} />);
+```
+
+```ts tab=Vue check=no
+import { memory, pageData, RouterView } from '@brishstack/router/vue';
+import { createSSRApp, h } from 'vue';
+import { renderToString } from 'vue/server-renderer';
+
+const router = makeRouter({ history: memory(request.url) });
+await router.ready();
+const html = await renderToString(createSSRApp({ render: () => h(RouterView, { router }) }));
+```
+
+```tsx tab=Solid check=no
+import { memory, pageData, RouterView } from '@brishstack/router/solid';
+import { renderToString } from '@solidjs/web';
+
+const router = makeRouter({ history: memory(request.url) });
+await router.ready();
+const html = renderToString(() => <RouterView router={router} />);
+```
+
+```ts tab=Svelte check=no
+import { memory, pageData, RouterView } from '@brishstack/router/svelte';
+import { render } from 'svelte/server';
+
+const router = makeRouter({ history: memory(request.url) });
+await router.ready();
+const { body } = await render(RouterView, { props: { router } });
+```
+
+In the browser:
+
+```tsx tab=React check=no
+import { RouterView } from '@brishstack/router/react';
+import { hydrateRoot } from 'react-dom/client';
+
+const router = makeRouter({ data: document.querySelector('script#data')?.textContent });
+await router.ready();
+hydrateRoot(document.getElementById('app')!, <RouterView router={router} />);
+```
+
+```ts tab=Vue check=no
+import { RouterView } from '@brishstack/router/vue';
+import { createSSRApp, h } from 'vue';
+
+const router = makeRouter({ data: document.querySelector('script#data')?.textContent });
+await router.ready();
+createSSRApp({ render: () => h(RouterView, { router }) }).mount('#app');
+```
+
+```tsx tab=Solid check=no
+import { RouterView } from '@brishstack/router/solid';
+import { hydrate } from '@solidjs/web';
+
+const router = makeRouter({ data: document.querySelector('script#data')?.textContent });
+await router.ready();
+hydrate(() => <RouterView router={router} />, document.getElementById('app')!);
+```
+
+```ts tab=Svelte check=no
+import { RouterView } from '@brishstack/router/svelte';
+import { hydrate } from 'svelte';
+
+const router = makeRouter({ data: document.querySelector('script#data')?.textContent });
+await router.ready();
+hydrate(RouterView, { target: document.getElementById('app')!, props: { router } });
+```
+
+Solid also needs its `generateHydrationScript()` in the `<head>`.
+
 ## Limits
 
 - `renderToString` sends the page in one piece, when everything has loaded. The router does not stream.

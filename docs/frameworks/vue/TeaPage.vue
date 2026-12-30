@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Tea } from '../tea';
+import type { Tea } from './tea';
 
 defineProps<{ data: Tea }>();
 </script>
