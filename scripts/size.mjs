@@ -7,11 +7,12 @@ import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { build } from 'esbuild';
 
+const { exports } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 const budgets = JSON.parse(readFileSync(new URL('../size-budget.json', import.meta.url), 'utf8'));
 for (const { from, names, budget } of budgets) {
   const { outputFiles } = await build({
     stdin: {
-      contents: `export { ${names} } from './dist/${from}'`,
+      contents: `export { ${names} } from '${exports[from].default}'`,
       resolveDir: fileURLToPath(new URL('..', import.meta.url)),
     },
     bundle: true,

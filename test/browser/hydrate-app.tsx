@@ -12,7 +12,7 @@ import {
   redirect,
   route,
   type ViewProps,
-} from '../../src/index.js';
+} from '../../src/libraries/brishstack/index.js';
 import { renderToString } from '@brishstack/web/server';
 
 /** What was loaded on this side. */

@@ -28,7 +28,7 @@ It needs Svelte 5, and brings nothing else along. Is it a SvelteKit app? Then us
 
 This is a whole app, of four small files. Copy them, and press the links:
 
-```svelte tab=App.svelte src/App.svelte from=frameworks/svelte/first/App.svelte check=no
+```svelte tab=App.svelte src/App.svelte from=libraries/svelte/first/App.svelte check=no
 <script lang="ts">
 import { Route, Router } from '@brishstack/router/svelte';
 import Home from './Home.svelte';
@@ -44,7 +44,7 @@ import TeaPage from './TeaPage.svelte';
 </Router>
 ```
 
-```svelte tab=Layout.svelte src/Layout.svelte from=frameworks/svelte/first/Layout.svelte check=no
+```svelte tab=Layout.svelte src/Layout.svelte from=libraries/svelte/first/Layout.svelte check=no
 <script lang="ts">
 import { Link, Outlet } from '@brishstack/router/svelte';
 </script>
@@ -56,11 +56,11 @@ import { Link, Outlet } from '@brishstack/router/svelte';
 <Outlet />
 ```
 
-```svelte tab=Home.svelte src/Home.svelte from=frameworks/svelte/first/Home.svelte check=no
+```svelte tab=Home.svelte src/Home.svelte from=libraries/svelte/first/Home.svelte check=no
 <h1>Tea, sorted</h1>
 ```
 
-```svelte tab=TeaPage.svelte src/TeaPage.svelte from=frameworks/svelte/first/TeaPage.svelte check=no
+```svelte tab=TeaPage.svelte src/TeaPage.svelte from=libraries/svelte/first/TeaPage.svelte check=no
 <script lang="ts">
 import type { ViewProps } from '@brishstack/router/svelte';
 
@@ -83,7 +83,7 @@ The address changes, Back works, and the page is not loaded again.
 
 Give the route a `load`. The page opens when the data is there. When loading fails, the `error` page shows:
 
-```svelte tab=App.svelte src/App.svelte from=frameworks/svelte/App.svelte mark=1,6-7 check=no
+```svelte tab=App.svelte src/App.svelte from=libraries/svelte/App.svelte mark=1,6-7 check=no
 <Router error={Failed} notFound={{ view: 'There is no such page' }}>
   <Route path="/" view={Layout}>
     <Route path="/" view={Home} title="Home" />
@@ -97,7 +97,7 @@ Give the route a `load`. The page opens when the data is there. When loading fai
 </Router>
 ```
 
-```svelte tab=TeaPage.svelte src/TeaPage.svelte from=frameworks/svelte/TeaPage.svelte check=no
+```svelte tab=TeaPage.svelte src/TeaPage.svelte from=libraries/svelte/TeaPage.svelte check=no
 <script lang="ts">
 import type { ViewProps } from '@brishstack/router/svelte';
 import type { Tea } from './tea.js';
@@ -109,7 +109,7 @@ const { data }: ViewProps<'/teas/:id', Tea> = $props();
 <p>From {data.origin}</p>
 ```
 
-```svelte tab=Failed.svelte src/Failed.svelte from=frameworks/svelte/Failed.svelte check=no
+```svelte tab=Failed.svelte src/Failed.svelte from=libraries/svelte/Failed.svelte check=no
 <script lang="ts">
 import type { ErrorProps } from '@brishstack/router/svelte';
 
@@ -120,7 +120,7 @@ const { retry }: ErrorProps = $props();
 <button type="button" onclick={retry}>Try again</button>
 ```
 
-```ts tab=tea.ts src/tea.ts from=frameworks/tea.ts check=no
+```ts tab=tea.ts src/tea.ts from=libraries/tea.ts check=no
 export type Tea = { name: string; origin: string };
 
 export async function getTea(id: string, signal: AbortSignal): Promise<Tea> {

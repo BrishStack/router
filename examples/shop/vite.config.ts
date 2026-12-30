@@ -6,7 +6,7 @@ import tests from '../../vitest.config.ts';
 // `plugins: [brishstack()]` from `@brishstack/compiler/vite`.
 const router = {
   find: /^@brishstack\/router$/,
-  replacement: fileURLToPath(new URL('../../src/index.ts', import.meta.url)),
+  replacement: fileURLToPath(new URL('../../src/libraries/brishstack/index.ts', import.meta.url)),
 };
 export default mergeConfig(
   { resolve: tests.resolve, plugins: tests.plugins },

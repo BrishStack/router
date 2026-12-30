@@ -82,9 +82,9 @@ try {
     ...{ rootDir: '..', noEmit: true, types: ['node'], noUnusedLocals: false, noUnusedParameters: false },
     ...{ jsx: 'preserve', jsxImportSource: '@brishstack/js' },
     paths: {
-      '#anchor': ['../src/anchor.tsx'],
-      '@brishstack/router': ['../src/index.ts'],
-      '@brishstack/router/*': ['../src/*/index.ts'],
+      '#anchor': ['../src/libraries/brishstack/anchor.tsx'],
+      '@brishstack/router': ['../src/libraries/brishstack/index.ts'],
+      '@brishstack/router/*': ['../src/*/index.ts', '../src/libraries/*/index.ts'],
     },
   };
   const include = ['**/*', '../scripts/guides.ts'];

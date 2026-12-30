@@ -11,7 +11,7 @@ import {
   RouterView,
   route,
   type ViewProps,
-} from '../src/index.js';
+} from '../src/libraries/brishstack/index.js';
 
 let user: string | undefined;
 

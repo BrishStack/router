@@ -28,7 +28,7 @@ It needs Vue 3.5, and brings nothing else along.
 
 This is a whole app, of four small files. Copy them, and press the links:
 
-```vue tab=App.vue src/App.vue from=frameworks/vue/first/App.vue check=no
+```vue tab=App.vue src/App.vue from=libraries/vue/first/App.vue check=no
 <script setup lang="ts">
 import { Route, Router } from '@brishstack/router/vue';
 import Home from './Home.vue';
@@ -46,7 +46,7 @@ import TeaPage from './TeaPage.vue';
 </template>
 ```
 
-```vue tab=Layout.vue src/Layout.vue from=frameworks/vue/first/Layout.vue check=no
+```vue tab=Layout.vue src/Layout.vue from=libraries/vue/first/Layout.vue check=no
 <script setup lang="ts">
 import { Link, Outlet } from '@brishstack/router/vue';
 </script>
@@ -60,13 +60,13 @@ import { Link, Outlet } from '@brishstack/router/vue';
 </template>
 ```
 
-```vue tab=Home.vue src/Home.vue from=frameworks/vue/first/Home.vue check=no
+```vue tab=Home.vue src/Home.vue from=libraries/vue/first/Home.vue check=no
 <template>
   <h1>Tea, sorted</h1>
 </template>
 ```
 
-```vue tab=TeaPage.vue src/TeaPage.vue from=frameworks/vue/first/TeaPage.vue check=no
+```vue tab=TeaPage.vue src/TeaPage.vue from=libraries/vue/first/TeaPage.vue check=no
 <script setup lang="ts">
 defineProps<{ params: { id: string } }>();
 </script>
@@ -89,7 +89,7 @@ The address changes, Back works, and the page is not loaded again.
 
 Give the route a `load`. The page opens when the data is there. When loading fails, the `error` page shows:
 
-```vue tab=App.vue src/App.vue from=frameworks/vue/App.vue mark=1,6-7 check=no
+```vue tab=App.vue src/App.vue from=libraries/vue/App.vue mark=1,6-7 check=no
   <Router :error="Failed" :not-found="{ view: 'There is no such page' }">
     <Route path="/" :view="Layout">
       <Route path="/" :view="Home" title="Home" />
@@ -103,7 +103,7 @@ Give the route a `load`. The page opens when the data is there. When loading fai
   </Router>
 ```
 
-```vue tab=TeaPage.vue src/TeaPage.vue from=frameworks/vue/TeaPage.vue check=no
+```vue tab=TeaPage.vue src/TeaPage.vue from=libraries/vue/TeaPage.vue check=no
 <script setup lang="ts">
 import type { Tea } from './tea';
 
@@ -116,7 +116,7 @@ defineProps<{ data: Tea }>();
 </template>
 ```
 
-```vue tab=Failed.vue src/Failed.vue from=frameworks/vue/Failed.vue check=no
+```vue tab=Failed.vue src/Failed.vue from=libraries/vue/Failed.vue check=no
 <script setup lang="ts">
 defineProps<{ retry: () => void }>();
 </script>
@@ -127,7 +127,7 @@ defineProps<{ retry: () => void }>();
 </template>
 ```
 
-```ts tab=tea.ts src/tea.ts from=frameworks/tea.ts check=no
+```ts tab=tea.ts src/tea.ts from=libraries/tea.ts check=no
 export type Tea = { name: string; origin: string };
 
 export async function getTea(id: string, signal: AbortSignal): Promise<Tea> {

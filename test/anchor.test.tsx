@@ -1,9 +1,9 @@
 // `Link` with the server's `#anchor`, as Node gives it to a test that has a DOM.
 import { render } from '@brishstack/web';
 import { expect, test, vi } from 'vitest';
-import { createRouter, Link, memory, RouterView, route } from '../src/index.js';
+import { createRouter, Link, memory, RouterView, route } from '../src/libraries/brishstack/index.js';
 
-vi.mock('#anchor', () => import('../src/anchor.server.js'));
+vi.mock('#anchor', () => import('../src/libraries/brishstack/anchor.server.js'));
 
 test('is a real link there, which works', () => {
   const view = () => <Link to="/teas">Teas</Link>;

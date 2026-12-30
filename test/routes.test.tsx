@@ -1,7 +1,7 @@
 import { signal } from '@brishstack/js';
 import { render } from '@brishstack/web';
 import { afterEach, expect, test } from 'vitest';
-import { Link, memory, Outlet, Route, Router, route, useRouter } from '../src/index.js';
+import { Link, memory, Outlet, Route, Router, route, useRouter } from '../src/libraries/brishstack/index.js';
 
 let stop = () => {};
 afterEach(() => {

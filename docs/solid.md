@@ -28,7 +28,7 @@ It needs Solid 2, with `solid-js` and `@solidjs/web`, and brings nothing else al
 
 This is a whole app. Copy it, and press the links:
 
-```tsx App.tsx from=frameworks/first/solid.tsx check=no
+```tsx App.tsx from=libraries/first/solid.tsx check=no
 import { Link, Outlet, Route, Router, type ViewProps } from '@brishstack/router/solid';
 
 // Around every page. The page that is open stands where <Outlet /> is.
@@ -76,7 +76,7 @@ The address changes, Back works, and the page is not loaded again.
 
 Give the route a `load`. The page opens when the data is there. When loading fails, the `error` page shows:
 
-```tsx tab=App App.tsx from=frameworks/solid.tsx mark=2,7-8 check=no
+```tsx tab=App App.tsx from=libraries/solid.tsx mark=2,7-8 check=no
 export const App = () => (
   <Router error={Failed} notFound={{ view: () => <h1>There is no such page</h1> }}>
     <Route path="/" view={Layout}>
@@ -92,7 +92,7 @@ export const App = () => (
 );
 ```
 
-```tsx tab=TeaPage App.tsx from=frameworks/solid.tsx check=no
+```tsx tab=TeaPage App.tsx from=libraries/solid.tsx check=no
 const TeaPage = (props: ViewProps<'/teas/:id', Tea>) => (
   <>
     <h1>{props.data.name}</h1>
@@ -101,7 +101,7 @@ const TeaPage = (props: ViewProps<'/teas/:id', Tea>) => (
 );
 ```
 
-```tsx tab=Failed App.tsx from=frameworks/solid.tsx check=no
+```tsx tab=Failed App.tsx from=libraries/solid.tsx check=no
 const Failed = (props: ErrorProps) => (
   <>
     <h1>That did not work</h1>
@@ -112,7 +112,7 @@ const Failed = (props: ErrorProps) => (
 );
 ```
 
-```ts tab=tea.ts src/tea.ts from=frameworks/tea.ts check=no
+```ts tab=tea.ts src/tea.ts from=libraries/tea.ts check=no
 export type Tea = { name: string; origin: string };
 
 export async function getTea(id: string, signal: AbortSignal): Promise<Tea> {

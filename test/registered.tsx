@@ -1,11 +1,19 @@
 // Checked by `npm run typecheck` with tsconfig.registered.json, never run. An app that has told the package its
 // routes: the pages use the router that they are a part of, and that must not go round in circles.
-import { createRouter, Link, memory, RouterView, route, useRouter, type ViewProps } from '../src/index.js';
+import {
+  createRouter,
+  Link,
+  memory,
+  RouterView,
+  route,
+  useRouter,
+  type ViewProps,
+} from '../src/libraries/brishstack/index.js';
 
 type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 const yes = <T extends true>(): T | undefined => undefined;
 
-declare module '../src/index.js' {
+declare module '../src/libraries/brishstack/index.js' {
   interface Register {
     router: typeof router;
   }

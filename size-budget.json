@@ -1,18 +1,18 @@
 [
-  { "from": "core/index.js", "names": "createRouter, route", "budget": 5350 },
-  { "from": "core/index.js", "names": "createRouter, route, afterMove", "budget": 6550 },
-  { "from": "index.js", "names": "createRouter, route, RouterView, Outlet, Link", "budget": 7800 },
-  { "from": "index.js", "names": "Router, Route, Link, Outlet, useRouter", "budget": 8250 },
-  { "from": "react/index.js", "names": "Router, Route, Link, Outlet, useRouter", "budget": 8300 },
-  { "from": "preact/index.js", "names": "Router, Route, Link, Outlet, useRouter", "budget": 8300 },
-  { "from": "vue/index.js", "names": "Router, Route, Link, Outlet, useRouter", "budget": 8600 },
-  { "from": "solid/index.js", "names": "Router, Route, Link, Outlet, useRouter", "budget": 8500 },
-  { "from": "angular/index.js", "names": "Router, Route, Link, Outlet, injectRouter", "budget": 10100 },
+  { "from": "./core", "names": "createRouter, route", "budget": 5350 },
+  { "from": "./core", "names": "createRouter, route, afterMove", "budget": 6550 },
+  { "from": ".", "names": "createRouter, route, RouterView, Outlet, Link", "budget": 7800 },
+  { "from": ".", "names": "Router, Route, Link, Outlet, useRouter", "budget": 8250 },
+  { "from": "./react", "names": "Router, Route, Link, Outlet, useRouter", "budget": 8300 },
+  { "from": "./preact", "names": "Router, Route, Link, Outlet, useRouter", "budget": 8300 },
+  { "from": "./vue", "names": "Router, Route, Link, Outlet, useRouter", "budget": 8600 },
+  { "from": "./solid", "names": "Router, Route, Link, Outlet, useRouter", "budget": 8500 },
+  { "from": "./angular", "names": "Router, Route, Link, Outlet, injectRouter", "budget": 10100 },
   {
-    "from": "core/index.js",
+    "from": "./core",
     "names": "createRouter, route, afterMove, hash, memory, redirect, notFound",
     "budget": 6775
   },
-  { "from": "core/index.js", "names": "createRouter, route, show", "budget": 7050 },
-  { "from": "core/index.js", "names": "pageData", "budget": 850 }
+  { "from": "./core", "names": "createRouter, route, show", "budget": 7050 },
+  { "from": "./core", "names": "pageData", "budget": 850 }
 ]

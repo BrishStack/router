@@ -28,7 +28,7 @@ It needs Angular 22 or later. You need no `@angular/router` beside it. No projec
 
 This is a whole app. Copy it, and press the links:
 
-```ts tab=app.ts src/app/app.ts from=frameworks/first/angular.ts check=no
+```ts tab=app.ts src/app/app.ts from=libraries/first/angular.ts check=no
 import { Component, input } from '@angular/core';
 import { Link, Outlet, Route, Router } from '@brishstack/router/angular';
 
@@ -88,7 +88,7 @@ A page gets what it asks for: `params = input.required<…>()`. It may ask for `
 
 Give the route a `load`. The page opens when the data is there. When loading fails, the `error` page shows:
 
-```ts tab=app.ts src/app/app.ts from=frameworks/angular.ts check=no
+```ts tab=app.ts src/app/app.ts from=libraries/angular.ts check=no
 import { Component, input } from '@angular/core';
 import { injectRouter, Link, Outlet, Route, Router } from '@brishstack/router/angular';
 import { getTea, type Tea } from './tea.js';
@@ -154,7 +154,7 @@ export class App {
 }
 ```
 
-```ts tab=tea.ts src/app/tea.ts from=frameworks/tea.ts check=no
+```ts tab=tea.ts src/app/tea.ts from=libraries/tea.ts check=no
 export type Tea = { name: string; origin: string };
 
 export async function getTea(id: string, signal: AbortSignal): Promise<Tea> {

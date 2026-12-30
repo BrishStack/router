@@ -1,7 +1,7 @@
 import { For } from '@brishstack/js';
 import { render } from '@brishstack/web';
 import { expect, test } from 'vitest';
-import { createRouter, type ErrorProps, memory, RouterView, route } from '../../src/index.js';
+import { createRouter, type ErrorProps, memory, RouterView, route } from '../../src/libraries/brishstack/index.js';
 
 // Not in `after-move.test.tsx`: WebKit allows 100 changes of the history in 10 seconds, and that file is close to it.
 test('Try again after an error while drawing, where a click does not focus a button, as in Safari', async () => {

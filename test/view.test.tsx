@@ -13,7 +13,7 @@ import {
   route,
   useRouter,
   type ViewProps,
-} from '../src/index.js';
+} from '../src/libraries/brishstack/index.js';
 
 let stop = () => {};
 afterEach(() => {

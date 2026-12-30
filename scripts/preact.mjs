@@ -4,20 +4,20 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
 const files = [
-  ['src/react/index.ts', 'src/preact/index.ts'],
-  ['test/browser/shop/react.ts', 'test/browser/shop/preact.ts'],
-  ['test/route-types.react.tsx', 'test/route-types.preact.tsx'],
-  ['docs/frameworks/react.tsx', 'docs/frameworks/preact.tsx'],
-  ['docs/frameworks/first/react.tsx', 'docs/frameworks/first/preact.tsx'],
+  ['src/libraries/react/index.ts', 'src/libraries/preact/index.ts'],
+  ['test/browser/libraries/shop/react.ts', 'test/browser/libraries/shop/preact.ts'],
+  ['test/libraries/route-types.react.tsx', 'test/libraries/route-types.preact.tsx'],
+  ['docs/libraries/react.tsx', 'docs/libraries/preact.tsx'],
+  ['docs/libraries/first/react.tsx', 'docs/libraries/first/preact.tsx'],
   ['docs/react.md', 'docs/preact.md'],
 ];
 const changes = [
   [/'react-dom\/client'/g, "'preact/compat/client'"],
   [/'react(-dom)?'/g, "'preact/compat'"],
-  [/src\/react\//g, 'src/preact/'],
+  [/libraries\/react\//g, 'libraries/preact/'],
   [/@jsxImportSource react/g, '@jsxImportSource preact'],
   [/router\/react'/g, "router/preact'"],
-  [/frameworks\/((first\/)?)react\.tsx/g, 'frameworks/$1preact.tsx'],
+  [/libraries\/((first\/)?)react\.tsx/g, 'libraries/$1preact.tsx'],
   [/react\.md/g, 'preact.md'],
   // The words of the guide.
   [/getElementById\('root'\)/g, "getElementById('app')"],

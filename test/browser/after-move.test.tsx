@@ -18,7 +18,7 @@ import {
   redirect,
   route,
   type ViewProps,
-} from '../../src/index.js';
+} from '../../src/libraries/brishstack/index.js';
 
 const start = location.href;
 const title = document.title;

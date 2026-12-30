@@ -1,7 +1,15 @@
 import { render } from '@brishstack/web';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { userEvent } from 'vitest/browser';
-import { createRouter, hash, type History, Link, Outlet, RouterView, route } from '../../src/index.js';
+import {
+  createRouter,
+  hash,
+  type History,
+  Link,
+  Outlet,
+  RouterView,
+  route,
+} from '../../src/libraries/brishstack/index.js';
 
 const start = location.href;
 let stop = () => {};

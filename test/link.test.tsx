@@ -1,7 +1,16 @@
 import { signal } from '@brishstack/js';
 import { render } from '@brishstack/web';
 import { afterEach, expect, test, vi } from 'vitest';
-import { createRouter, hash, type History, Link, memory, Outlet, RouterView, route } from '../src/index.js';
+import {
+  createRouter,
+  hash,
+  type History,
+  Link,
+  memory,
+  Outlet,
+  RouterView,
+  route,
+} from '../src/libraries/brishstack/index.js';
 
 let stop = () => {};
 afterEach(() => {

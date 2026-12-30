@@ -4,8 +4,11 @@
     "rootDir": ".",
     "noEmit": true,
     "types": ["node"],
-    "paths": { "#anchor": ["./src/anchor.tsx"], "@brishstack/router/*": ["./src/*/index.ts"] }
+    "paths": {
+      "#anchor": ["./src/libraries/brishstack/anchor.tsx"],
+      "@brishstack/router/*": ["./src/*/index.ts", "./src/libraries/*/index.ts"]
+    }
   },
-  "include": ["src", "test", "docs/frameworks"],
+  "include": ["src", "test", "docs/libraries"],
   "exclude": ["test/registered.tsx"]
 }

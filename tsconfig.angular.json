@@ -6,12 +6,12 @@
     "declaration": true,
     "sourceMap": true,
     "types": [],
-    "paths": { "@brishstack/router/angular": ["./src/angular/index.ts"] }
+    "paths": { "@brishstack/router/angular": ["./src/libraries/angular/index.ts"] }
   },
   "angularCompilerOptions": {
     "compilationMode": "partial",
     "strictTemplates": true,
     "strictInjectionParameters": true
   },
-  "include": ["src/angular", "docs/frameworks/angular.ts", "docs/frameworks/first/angular.ts"]
+  "include": ["src/libraries/angular", "docs/libraries/angular.ts", "docs/libraries/first/angular.ts"]
 }

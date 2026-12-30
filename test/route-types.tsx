@@ -1,5 +1,5 @@
 // Checked by `npm run typecheck`, never run: what TypeScript knows inside `<Route>`.
-import { Link, Route, type Router, type ViewProps } from '../src/index.js';
+import { Link, Route, type Router, type ViewProps } from '../src/libraries/brishstack/index.js';
 
 type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 const yes = <T extends true>(): T | undefined => undefined;

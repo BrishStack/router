@@ -14,7 +14,7 @@ import {
   route,
   useRouter,
   type ViewProps,
-} from '../src/index.js';
+} from '../src/libraries/brishstack/index.js';
 
 afterEach(() => void vi.restoreAllMocks());
 

@@ -1,4 +1,4 @@
 {
   "extends": "@brishstack/tsconfig/library",
-  "compilerOptions": { "paths": { "#anchor": ["./src/anchor.tsx"] } }
+  "compilerOptions": { "paths": { "#anchor": ["./src/libraries/brishstack/anchor.tsx"] } }
 }

@@ -32,12 +32,16 @@ const alias = Object.entries({
 // From this repository's sources too. In `dist` the `imports` of package.json tell.
 const own = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 alias.push(
-  { find: /^#anchor$/, replacement: own('src/anchor.tsx') },
-  { find: /^@brishstack\/router\/(core|react|preact|vue|solid|svelte|angular)$/, replacement: own('src/$1/index.ts') },
+  { find: /^#anchor$/, replacement: own('src/libraries/brishstack/anchor.tsx') },
+  { find: /^@brishstack\/router\/core$/, replacement: own('src/core/index.ts') },
+  {
+    find: /^@brishstack\/router\/(react|preact|vue|solid|svelte|angular)$/,
+    replacement: own('src/libraries/$1/index.ts'),
+  },
 );
 
-const SOLID = /\/(shop|frameworks|first)\/solid\.tsx$/;
-const REACT = /\/(frameworks|first)\/p?react\.tsx$/;
+const SOLID = /\/(shop|libraries|first)\/solid\.tsx$/;
+const REACT = /\/(libraries|first)\/p?react\.tsx$/;
 const compile = brishstack();
 const ours = {
   ...compile,
@@ -45,7 +49,7 @@ const ours = {
     SOLID.test(id) || REACT.test(id) ? null : compile.transform(code, id, options)) as typeof compile.transform,
 };
 
-const OF_ANGULAR = /\/router\/((?:src\/angular\/index|docs\/frameworks\/(?:first\/)?angular)\.ts)$/;
+const OF_ANGULAR = /\/router\/((?:src\/libraries\/angular\/index|docs\/libraries\/(?:first\/)?angular)\.ts)$/;
 let made: Promise<unknown> | undefined;
 /** The adapter for Angular as its own compiler makes it: nothing else knows its `input()`. */
 const angular: Plugin = {
@@ -160,7 +164,7 @@ export default defineConfig({
                 return app.draw(address);
               },
               async shopPage(_: unknown, framework: string, address: string) {
-                const shop = await (await inNode()).ssrLoadModule('/test/browser/shop/server.ts');
+                const shop = await (await inNode()).ssrLoadModule('/test/browser/libraries/shop/server.ts');
                 return shop.draw(framework, address);
               },
             },
