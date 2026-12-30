@@ -50,7 +50,7 @@ export interface RouterOptions<Routes extends readonly AnyRoute[]> {
   /** Where the app is on its site, such as `/app`. */
   base?: string | undefined;
   /** What to show for an address that no route has, and after `throw notFound()`. */
-  notFound?: { view?: unknown; title?: string | undefined } | undefined;
+  notFound?: { view?: unknown; title?: string | (() => string) | undefined } | undefined;
   /** The `pending` view of routes that have none, and whose parents have none. */
   pending?: unknown;
   /** The `error` view of routes that have none, and whose parents have none. */

@@ -148,7 +148,7 @@ Write `search`, then `load`, then `title`: TypeScript reads them in that order.
 | --- | --- | --- |
 | `routes` | the routes | |
 | `base` | where the app is on its site, such as `/app` | the top |
-| `notFound` | `{ view, title }` for an address that no route has, and after `throw notFound()` | nothing |
+| `notFound` | `{ view, title }` for an address that no route has, and after `throw notFound()`. `title` is a text, or a function that gives one | nothing |
 | `pending`, `error` | these views for routes that have none | nothing |
 | `pendingAfter` | how long the old page stays before `pending` shows, in milliseconds | 500 |
 | `history` | where addresses are kept, [see here](moving.md#kinds-of-address) | `browser()` |

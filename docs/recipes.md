@@ -369,6 +369,36 @@ async function rename(id: number, name: string) {
 
 Did you make something new? Open it, and `load` gets it: `router.go('/orders/:id', { params: { id } })`.
 
+## Another language while the app runs
+
+Write each `title` as a function that takes its text from the words that are chosen. Then change the words, and call `reload()`: it asks for the titles again, and loads the data again, which a server may have in that language too. The page stays, and so does what someone has typed.
+
+```tsx
+import { signal } from '@brishstack/js';
+import { createRouter, route, useRouter } from '@brishstack/router';
+
+const en = { lang: 'en', teas: 'Teas', none: 'No such page', other: 'Deutsch' };
+const de = { lang: 'de', teas: 'Tees', none: 'Diese Seite gibt es nicht', other: 'English' };
+const [words, setWords] = signal(en);
+
+export const router = createRouter({
+  notFound: { view: () => <h1>{words().none}</h1>, title: () => words().none },
+  routes: [route('/teas', { view: () => <h1>{words().teas}</h1>, title: () => words().teas })],
+});
+
+export function Language() {
+  const router = useRouter();
+  const change = () => {
+    setWords(words() === en ? de : en);
+    document.documentElement.lang = words().lang;
+    router.reload();
+  };
+  return <button type="button" onClick={change}>{words().other}</button>;
+}
+```
+
+The [staff room of the example shop](https://docs.brishstack.com/examples/admin/) does this, and turns the page around for Arabic.
+
 ## An address that has moved
 
 ```ts

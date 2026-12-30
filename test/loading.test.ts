@@ -397,6 +397,22 @@ describe('before, redirect and notFound', () => {
   });
 });
 
+it('gives every title anew on reload, such as in another language, also that of a missing page', async () => {
+  let words = { home: 'Home', none: 'Not here' };
+  const router = open([route('/', { view: 'home', title: () => words.home })], '/', {
+    notFound: { view: 'none', title: () => words.none },
+  });
+  expect((await router.ready()).title).toBe('Home');
+  words = { home: 'الرئيسية', none: 'لا يوجد' };
+  router.reload();
+  expect((await router.ready()).title).toBe('الرئيسية');
+  router.visit('/nowhere');
+  expect((await router.ready()).title).toBe('لا يوجد');
+  words = { home: 'Home', none: 'Not here' };
+  router.reload();
+  expect((await router.ready()).title).toBe('Not here');
+});
+
 describe('errors', () => {
   const boom = new Error('boom');
   it('show in the place of the view that failed; reload tries again', async () => {
