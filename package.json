@@ -1,6 +1,6 @@
 {
   "name": "@brishstack/router",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A typed router with a core that works in any framework, or none.",
   "keywords": [
     "brishstack",
@@ -157,11 +157,11 @@
     "@angular/platform-browser": "^22.3.4",
     "@angular/platform-server": "^22.3.4",
     "@biomejs/biome": "2.6.10",
-    "@brishstack/compiler": "file:../js/packages/compiler",
-    "@brishstack/js": "file:../js/packages/core",
-    "@brishstack/signals": "file:../js/packages/signals",
+    "@brishstack/compiler": "^0.1.0",
+    "@brishstack/js": "^0.1.0",
+    "@brishstack/signals": "^0.1.0",
     "@brishstack/tsconfig": "^0.1.1",
-    "@brishstack/web": "file:../js/packages/web",
+    "@brishstack/web": "^0.1.0",
     "@changesets/cli": "^3.1.0",
     "@solidjs/vite-plugin": "^3.0.1",
     "@solidjs/web": "^2.0.6",

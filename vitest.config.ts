@@ -9,29 +9,11 @@ import vue from '@vitejs/plugin-vue';
 import type { TestProject } from 'vitest/node';
 import { createServer, type Plugin, type ViteDevServer } from 'vite';
 import { defineConfig } from 'vitest/config';
-import brishstack from '../js/packages/compiler/src/vite.ts';
+import brishstack from '@brishstack/compiler/vite';
 
-// BrishStack's own packages come from the sibling `../js` checkout until they are on npm. Tests run
-// against their sources, so `js` needs `npm ci` but no build. Exact matches: a plain string alias
-// would also catch the subpaths.
-const source = (path: string) => fileURLToPath(new URL(`../js/packages/${path}`, import.meta.url));
-const alias = Object.entries({
-  '@brishstack/signals': 'signals/src/index.ts',
-  // Tests run with the development warnings on.
-  '@brishstack/signals/internal': 'signals/src/internal.dev.ts',
-  '@brishstack/js': 'core/src/index.ts',
-  '@brishstack/js/internal': 'core/src/internal.ts',
-  '@brishstack/js/async': 'core/src/async/index.ts',
-  '@brishstack/js/jsx-runtime': 'core/src/jsx-runtime.ts',
-  '@brishstack/js/jsx-dev-runtime': 'core/src/jsx-dev-runtime.ts',
-  '@brishstack/web': 'web/src/index.ts',
-  '@brishstack/web/html': 'web/src/html/index.ts',
-  '@brishstack/web/server': 'web/src/server/index.ts',
-  '@brishstack/web/hydrate': 'web/src/hydrate.ts',
-}).map(([name, path]) => ({ find: new RegExp(`^${name}$`), replacement: source(path) }));
-// From this repository's sources too. In `dist` the `imports` of package.json tell.
+// This package comes from its sources. In `dist` the `imports` of package.json tell.
 const own = (path: string) => fileURLToPath(new URL(path, import.meta.url));
-alias.push(
+const alias = [
   { find: /^#anchor$/, replacement: own('src/libraries/brishstack/anchor.tsx') },
   { find: /^@brishstack\/router$/, replacement: own('src/libraries/brishstack/index.ts') },
   { find: /^@brishstack\/router\/core$/, replacement: own('src/core/index.ts') },
@@ -39,7 +21,7 @@ alias.push(
     find: /^@brishstack\/router\/(react|preact|vue|solid|svelte|angular)$/,
     replacement: own('src/libraries/$1/index.ts'),
   },
-);
+];
 
 const SOLID = /\/(shop|libraries|first)\/solid\.tsx$/;
 const REACT = /\/(libraries|first)\/p?react\.tsx$/;

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Installs the packed package into empty projects. `/core` must work with nothing beside it; the root entry
-// works with the packed `js` packages of the sibling checkout, which must be built. Each of `/react`, `/preact`, `/vue`, `/solid`,
+// works with the `js` packages of npm. Each of `/react`, `/preact`, `/vue`, `/solid`,
 // `/svelte` and `/angular` works with only its own framework there.
 //
 //   npm run build && npm run check:packed
@@ -12,7 +12,6 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const temp = mkdtempSync(join(tmpdir(), 'brishstack-router-packed-'));
-const js = join(root, '../js/packages');
 function report(label, passed, detail) {
   console.log(`${passed ? 'PASS' : 'FAIL'}  ${label}`);
   if (passed) return;
@@ -106,7 +105,7 @@ server.close();`,
   const served = spawnSync(process.execPath, ['guide.ts'], { cwd: alone, encoding: 'utf8', timeout: 20_000 });
   report('the server of the guide answers all, and ends', served.status === 0, served.stderr);
 
-  const app = project('app', [router, ...['signals', 'core', 'web'].map((name) => pack(join(js, name)))]);
+  const app = project('app', [router, ...['signals', 'js', 'web'].map((name) => `@brishstack/${name}@^0.1.0`)]);
   check(
     app,
     'names.ts',

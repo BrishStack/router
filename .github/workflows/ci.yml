@@ -1,10 +1,6 @@
 name: CI
 # GitHub's own machines run every job. While this repository is private, they count against the
 # organisation's free Actions minutes; once it is public they are free.
-#
-# `@brishstack/js` is not on npm yet, so each job checks it out beside this repository and builds it
-# (the `file:` dependencies in package.json point at ../js). Delete the "Check out BrishStack/js"
-# step of every job when the dependencies are published.
 
 on:
   pull_request:
@@ -32,10 +28,6 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
           cache: npm
-      - name: Check out BrishStack/js and build it
-        run: |
-          git clone --depth 1 --branch main https://github.com/BrishStack/js.git ../js
-          cd ../js && npm ci && npm run build
       - run: npm ci
       - name: Install TypeScript ${{ matrix.typescript }}
         run: |
@@ -67,10 +59,6 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm install --global npm@latest
-      - name: Check out BrishStack/js and build it
-        run: |
-          git clone --depth 1 --branch main https://github.com/BrishStack/js.git ../js
-          cd ../js && npm ci && npm run build
       - run: npm ci
       - run: npm test
       - run: npm run check:guides
@@ -93,10 +81,6 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - name: Check out BrishStack/js and build it
-        run: |
-          git clone --depth 1 --branch main https://github.com/BrishStack/js.git ../js
-          cd ../js && npm ci && npm run build
       - run: npm ci
       - run: npx playwright install --with-deps ${{ matrix.browser }}
       - run: npx vitest run --project "browser (${{ matrix.browser }})"
@@ -114,8 +98,6 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - name: Check out BrishStack/js
-        run: git clone --depth 1 --branch main https://github.com/BrishStack/js.git ../js
       - run: npm ci
       - run: npm run check
 
@@ -129,10 +111,6 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - name: Check out BrishStack/js and install it
-        run: |
-          git clone --depth 1 --branch main https://github.com/BrishStack/js.git ../js
-          cd ../js && npm ci
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run coverage
@@ -147,10 +125,6 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - name: Check out BrishStack/js and build it
-        run: |
-          git clone --depth 1 --branch main https://github.com/BrishStack/js.git ../js
-          cd ../js && npm ci && npm run build
       - run: npm ci
       - run: npm run build
       - run: npm run size

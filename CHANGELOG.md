@@ -1,5 +1,11 @@
 # @brishstack/router
 
+## 0.1.1
+
+### Patch Changes
+
+- Built and tested with BrishStack's packages from npm. Nothing changes in use.
+
 ## 0.1.0
 
 ### Minor Changes
