@@ -1,5 +1,11 @@
 # @brishstack/router
 
+## 0.1.2
+
+### Patch Changes
+
+- ebffac2: A shorter README, with the guides at https://router.brishstack.com.
+
 ## 0.1.1
 
 ### Patch Changes
