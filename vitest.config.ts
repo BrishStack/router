@@ -33,6 +33,7 @@ const alias = Object.entries({
 const own = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 alias.push(
   { find: /^#anchor$/, replacement: own('src/libraries/brishstack/anchor.tsx') },
+  { find: /^@brishstack\/router$/, replacement: own('src/libraries/brishstack/index.ts') },
   { find: /^@brishstack\/router\/core$/, replacement: own('src/core/index.ts') },
   {
     find: /^@brishstack\/router\/(react|preact|vue|solid|svelte|angular)$/,

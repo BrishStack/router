@@ -6,6 +6,7 @@
     "types": ["node"],
     "paths": {
       "#anchor": ["./src/libraries/brishstack/anchor.tsx"],
+      "@brishstack/router": ["./src/libraries/brishstack/index.ts"],
       "@brishstack/router/*": ["./src/*/index.ts", "./src/libraries/*/index.ts"]
     }
   },

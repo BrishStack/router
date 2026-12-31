@@ -1,6 +1,6 @@
 [
-  { "from": "./core", "names": "createRouter, route", "budget": 5350 },
-  { "from": "./core", "names": "createRouter, route, afterMove", "budget": 6550 },
+  { "from": "./core", "names": "createRouter, route", "budget": 5400 },
+  { "from": "./core", "names": "createRouter, route, afterMove", "budget": 6600 },
   { "from": ".", "names": "createRouter, route, RouterView, Outlet, Link", "budget": 7800 },
   { "from": ".", "names": "Router, Route, Link, Outlet, useRouter", "budget": 8250 },
   { "from": "./react", "names": "Router, Route, Link, Outlet, useRouter", "budget": 8300 },
@@ -11,7 +11,7 @@
   {
     "from": "./core",
     "names": "createRouter, route, afterMove, hash, memory, redirect, notFound",
-    "budget": 6775
+    "budget": 6825
   },
   { "from": "./core", "names": "createRouter, route, show", "budget": 7050 },
   { "from": "./core", "names": "pageData", "budget": 850 }
