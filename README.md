@@ -4,7 +4,7 @@ A typed router with a core that works in any framework, or none.
 
 ## Status
 
-Under construction, and **not released**. Ready: the core, with matching, typed paths, query values, history and loading; the BrishStack components; rendering on a server; and adapters for React, Preact, Vue, Solid, Svelte and Angular.
+The first release is `0.1.0`. Until `1.0.0`, a minor release may change the API. It has the core, with matching, typed paths, query values, history and loading; the BrishStack components; rendering on a server; and adapters for React, Preact, Vue, Solid, Svelte and Angular.
 
 ## Which import
 

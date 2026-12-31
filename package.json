@@ -1,6 +1,6 @@
 {
   "name": "@brishstack/router",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "A typed router with a core that works in any framework, or none.",
   "keywords": [
     "brishstack",
@@ -101,9 +101,9 @@
   "peerDependencies": {
     "@angular/common": "^22.0.0",
     "@angular/core": "^22.0.0",
-    "@brishstack/js": ">=0.0.0 <1.0.0",
-    "@brishstack/signals": ">=0.0.0 <1.0.0",
-    "@brishstack/web": ">=0.0.0 <1.0.0",
+    "@brishstack/js": "^0.1.0",
+    "@brishstack/signals": "^0.1.0",
+    "@brishstack/web": "^0.1.0",
     "@solidjs/web": "^2.0.0",
     "preact": "^11.0.0",
     "react": "^19.0.0",
