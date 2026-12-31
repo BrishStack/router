@@ -1,4 +1,4 @@
-<img src="https://raw.githubusercontent.com/BrishStack/router/main/logo/router.svg" alt="" width="72" height="72">
+<img src="https://raw.githubusercontent.com/BrishStack/router/main/logo/router-icon.svg" alt="" width="72" height="72">
 
 # @brishstack/router
 
